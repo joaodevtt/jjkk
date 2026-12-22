@@ -1,0 +1,346 @@
+package com.aura.escritoria
+
+import android.annotation.SuppressLint
+import android.content.ContentValues
+import android.content.Intent
+import android.graphics.Color
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Environment
+import android.provider.MediaStore
+import android.util.Base64
+import android.webkit.JavascriptInterface
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.WindowCompat
+import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
+import java.util.concurrent.Executors
+
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var webView: WebView
+    private lateinit var secureStorage: SecureStorage
+    private lateinit var nvidiaClient: NvidiaApiClient
+    private val executor = Executors.newCachedThreadPool()
+
+    private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
+    private var pendingSaveBytes: ByteArray? = null
+    private var pendingSaveName: String? = null
+
+    private val fileChooserLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val uris = WebChromeClient.FileChooserParams.parseResult(result.resultCode, result.data)
+        fileChooserCallback?.onReceiveValue(uris)
+        fileChooserCallback = null
+    }
+
+    private val createDocLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val uri = result.data?.data
+        val bytes = pendingSaveBytes
+        val name = pendingSaveName ?: "arquivo"
+        pendingSaveBytes = null
+        pendingSaveName = null
+
+        if (result.resultCode == RESULT_OK && uri != null && bytes != null) {
+            try {
+                contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                notifyJsFileSaved(true, "Salvo como $name")
+            } catch (e: Exception) {
+                notifyJsFileSaved(false, "Erro ao salvar arquivo: ${e.message}")
+            }
+        } else {
+            notifyJsFileSaved(false, "Salvamento cancelado.")
+        }
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        secureStorage = SecureStorage(this)
+        nvidiaClient = NvidiaApiClient(this, secureStorage)
+
+        webView = WebView(this)
+        setContentView(webView)
+
+        applySystemBarsTheme(true)
+
+        webView.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            databaseEnabled = true
+            allowFileAccess = true
+            allowContentAccess = true
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            setSupportZoom(false)
+            builtInZoomControls = false
+            displayZoomControls = false
+            useWideViewPort = true
+            loadWithOverviewMode = true
+            cacheMode = WebSettings.LOAD_DEFAULT
+            textZoom = 100
+        }
+
+        webView.setBackgroundColor(Color.parseColor("#0D0F14"))
+        webView.addJavascriptInterface(AndroidBridge(), "AndroidBridge")
+        webView.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(
+                view: WebView?,
+                request: android.webkit.WebResourceRequest?
+            ): Boolean {
+                val url = request?.url ?: return false
+                return if (url.scheme == "http" || url.scheme == "https") {
+                    try {
+                        startActivity(Intent(Intent.ACTION_VIEW, url))
+                    } catch (_: Exception) {
+                    }
+                    true
+                } else {
+                    false
+                }
+            }
+        }
+
+        webView.webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(
+                view: WebView?,
+                filePathCallback: ValueCallback<Array<Uri>>?,
+                fileChooserParams: FileChooserParams?
+            ): Boolean {
+                fileChooserCallback?.onReceiveValue(null)
+                fileChooserCallback = filePathCallback
+                return try {
+                    val intent = fileChooserParams?.createIntent() ?: Intent(Intent.ACTION_GET_CONTENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "*/*"
+                    }
+                    fileChooserLauncher.launch(intent)
+                    true
+                } catch (_: Exception) {
+                    fileChooserCallback = null
+                    false
+                }
+            }
+        }
+
+        webView.loadUrl("file:///android_asset/www/index.html")
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                webView.evaluateJavascript(
+                    "(window.handleAndroidBack ? window.handleAndroidBack() : false)"
+                ) { result ->
+                    if (result != "true") {
+                        if (webView.canGoBack()) {
+                            webView.goBack()
+                        } else {
+                            finish()
+                        }
+                    }
+                }
+            }
+        })
+    }
+
+    private fun applySystemBarsTheme(isDark: Boolean) {
+        val statusBg = if (isDark) "#0D0F14" else "#F5F6FA"
+        val navBg = if (isDark) "#161923" else "#FFFFFF"
+        @Suppress("DEPRECATION")
+        window.statusBarColor = Color.parseColor(statusBg)
+        @Suppress("DEPRECATION")
+        window.navigationBarColor = Color.parseColor(navBg)
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.isAppearanceLightStatusBars = !isDark
+        controller.isAppearanceLightNavigationBars = !isDark
+    }
+
+    private fun sanitizeFileName(name: String): String {
+        return name.replace(Regex("[^a-zA-Z0-9._ -]"), "_").trim().ifEmpty { "aura-livro" }
+    }
+
+    private fun saveBytesToDownloads(fileName: String, mimeType: String, bytes: ByteArray, onDone: (Boolean, String) -> Unit) {
+        val safeName = sanitizeFileName(fileName)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            try {
+                val values = ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, safeName)
+                    put(MediaStore.Downloads.MIME_TYPE, mimeType)
+                    put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/AuraEscritor")
+                }
+                val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                    ?: throw IllegalStateException("Não foi possível criar arquivo em Downloads.")
+                contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                    ?: throw IllegalStateException("Não foi possível abrir fluxo de escrita.")
+                onDone(true, "Salvo em Downloads/AuraEscritor/$safeName")
+            } catch (e: Exception) {
+                onDone(false, "Erro ao salvar arquivo: ${e.message}")
+            }
+        } else {
+            // Android 7.0 a 9.0: usa seletor nativo SAF (sem pedir permissao extra)
+            runOnUiThread {
+                try {
+                    pendingSaveBytes = bytes
+                    pendingSaveName = safeName
+                    val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = mimeType
+                        putExtra(Intent.EXTRA_TITLE, safeName)
+                    }
+                    createDocLauncher.launch(intent)
+                } catch (e: Exception) {
+                    // Fallback para pasta privada do app se nao houver seletor
+                    try {
+                        val dir = File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "AuraEscritor")
+                        dir.mkdirs()
+                        val file = File(dir, safeName)
+                        FileOutputStream(file).use { it.write(bytes) }
+                        onDone(true, "Salvo em ${file.absolutePath}")
+                    } catch (err: Exception) {
+                        onDone(false, "Erro ao salvar: ${err.message}")
+                    }
+                }
+            }
+        }
+    }
+
+    private fun notifyJs(fn: String, vararg args: String) {
+        val joined = args.joinToString(",") { JSONObject.quote(it) }
+        runOnUiThread {
+            webView.evaluateJavascript("window.$fn && window.$fn($joined);", null)
+        }
+    }
+
+    private fun notifyJsFileSaved(ok: Boolean, msg: String) {
+        notifyJs("onNativeFileSaved", if (ok) "true" else "false", msg)
+        runOnUiThread {
+            Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    inner class AndroidBridge {
+
+        @JavascriptInterface
+        fun isNativeAndroid(): Boolean = true
+
+        @JavascriptInterface
+        fun getApiConfig(): String {
+            return JSONObject().apply {
+                put("baseUrl", secureStorage.getBaseUrl())
+                put("modelId", secureStorage.getModelId())
+                put("hasKey", secureStorage.hasApiKey())
+                put("maskedKey", secureStorage.getMaskedApiKey())
+            }.toString()
+        }
+
+        @JavascriptInterface
+        fun saveApiConfig(apiKey: String, baseUrl: String, modelId: String, keepExistingKey: Boolean): String {
+            return try {
+                secureStorage.saveBaseUrl(baseUrl)
+                secureStorage.saveModelId(modelId)
+                if (!keepExistingKey || apiKey.trim().isNotEmpty()) {
+                    secureStorage.saveApiKey(apiKey)
+                }
+                JSONObject().apply {
+                    put("ok", true)
+                    put("hasKey", secureStorage.hasApiKey())
+                    put("maskedKey", secureStorage.getMaskedApiKey())
+                }.toString()
+            } catch (e: Exception) {
+                JSONObject().apply {
+                    put("ok", false)
+                    put("error", e.message ?: "Erro ao salvar configuracao")
+                }.toString()
+            }
+        }
+
+        @JavascriptInterface
+        fun clearApiKey(): String {
+            secureStorage.clearApiKey()
+            return JSONObject().put("ok", true).toString()
+        }
+
+        @JavascriptInterface
+        fun generateText(requestId: String, payloadJson: String) {
+            executor.execute {
+                val res = nvidiaClient.chatCompletion(requestId, payloadJson)
+                notifyJs("onNativeAiResult", requestId, if (res.ok) "true" else "false", res.text, res.error)
+            }
+        }
+
+        @JavascriptInterface
+        fun cancelGeneration(requestId: String) {
+            nvidiaClient.cancel(requestId)
+        }
+
+        @JavascriptInterface
+        fun fetchModels(requestId: String) {
+            executor.execute {
+                val res = nvidiaClient.fetchModels()
+                notifyJs("onNativeModelsResult", requestId, if (res.ok) "true" else "false", res.text, res.error)
+            }
+        }
+
+        @JavascriptInterface
+        fun saveBase64File(fileName: String, mimeType: String, base64Data: String) {
+            executor.execute {
+                try {
+                    val clean = if (base64Data.contains(",")) base64Data.substringAfter(",") else base64Data
+                    val bytes = Base64.decode(clean, Base64.DEFAULT)
+                    saveBytesToDownloads(fileName, mimeType, bytes) { ok, msg ->
+                        notifyJsFileSaved(ok, msg)
+                    }
+                } catch (e: Exception) {
+                    notifyJsFileSaved(false, "Erro ao preparar arquivo: ${e.message}")
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun exportBookPdf(bookJson: String, coverBase64: String, fileName: String) {
+            executor.execute {
+                try {
+                    val pdfBytes = PdfExporter.generate(bookJson, coverBase64)
+                    val finalName = if (fileName.lowercase().endsWith(".pdf")) fileName else "$fileName.pdf"
+                    saveBytesToDownloads(finalName, "application/pdf", pdfBytes) { ok, msg ->
+                        notifyJs("onNativePdfResult", if (ok) "true" else "false", msg)
+                        runOnUiThread {
+                            Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show()
+                        }
+                    }
+                } catch (e: Exception) {
+                    val errMsg = "Erro ao gerar PDF: ${e.message ?: "desconhecido"}"
+                    notifyJs("onNativePdfResult", "false", errMsg)
+                    runOnUiThread {
+                        Toast.makeText(this@MainActivity, errMsg, Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun setSystemTheme(isDark: Boolean) {
+            runOnUiThread {
+                applySystemBarsTheme(isDark)
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        executor.shutdownNow()
+        webView.destroy()
+        super.onDestroy()
+    }
+}

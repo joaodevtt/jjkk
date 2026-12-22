@@ -1,0 +1,2624 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>AURA Escritor IA</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700&family=Lora:ital,wght@0,400;0,600;1,400&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0D0F14;
+      --surface: #161923;
+      --surface-2: #1E2230;
+      --surface-3: #272C3D;
+      --border: rgba(255,255,255,0.08);
+      --text: #F2F4F8;
+      --text-muted: #9BA3B8;
+      --accent: #7C6CFF;
+      --accent-soft: rgba(124,108,255,0.16);
+      --gold: #E2B56E;
+      --danger: #F0626E;
+      --success: #45C996;
+      --shadow: 0 10px 30px rgba(0,0,0,0.45);
+      --radius: 16px;
+      --font-ui: 'Inter', system-ui, -apple-system, sans-serif;
+      --font-read: 'Lora', Georgia, serif;
+      --nav-h: 66px;
+    }
+
+    html[data-theme="light"] {
+      --bg: #F5F6FA;
+      --surface: #FFFFFF;
+      --surface-2: #EDF0F6;
+      --surface-3: #E2E6F0;
+      --border: rgba(16,24,40,0.09);
+      --text: #151926;
+      --text-muted: #5C657D;
+      --accent: #5D4DF0;
+      --accent-soft: rgba(93,77,240,0.11);
+      --gold: #B8842E;
+      --danger: #D93E4D;
+      --success: #1F9D6F;
+      --shadow: 0 8px 24px rgba(15,23,42,0.10);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; height: 100%; width: 100%;
+      background: var(--bg); color: var(--text);
+      font-family: var(--font-ui);
+      overflow: hidden;
+    }
+    button, input, textarea, select {
+      font-family: inherit; color: inherit;
+    }
+    button { cursor: pointer; border: none; background: none; }
+
+    /* Layout Shell */
+    .app-shell {
+      display: flex; flex-direction: column;
+      height: 100vh; height: 100dvh; width: 100%;
+      position: relative;
+    }
+    .tab-view {
+      display: none; flex: 1; overflow-y: auto;
+      padding-bottom: calc(var(--nav-h) + 18px);
+      -webkit-overflow-scrolling: touch;
+    }
+    .tab-view.active { display: flex; flex-direction: column; }
+
+    /* Top Bar */
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 16px; gap: 10px;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; z-index: 20;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 10px;
+      font-weight: 700; font-size: 17px; letter-spacing: -0.02em;
+    }
+    .brand-badge {
+      width: 32px; height: 32px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), var(--gold));
+      display: flex; align-items: center; justify-content: center;
+      color: #fff; font-weight: 800; font-size: 15px;
+      box-shadow: 0 4px 12px rgba(124,108,255,0.3);
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 10px 14px; border-radius: 12px;
+      font-size: 13px; font-weight: 600;
+      transition: transform 0.12s ease, opacity 0.15s ease, background 0.15s ease;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-gold { background: var(--gold); color: #16130B; }
+    .btn-ghost { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+    .btn-danger { background: rgba(240,98,110,0.16); color: var(--danger); border: 1px solid rgba(240,98,110,0.28); }
+    .btn-sm { padding: 7px 11px; font-size: 12px; border-radius: 10px; }
+    .btn-icon {
+      width: 36px; height: 36px; border-radius: 10px;
+      display: inline-flex; align-items: center; justify-content: center;
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+    }
+    .btn:disabled { opacity: 0.45; pointer-events: none; }
+
+    /* Bottom Navigation */
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      height: var(--nav-h);
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      z-index: 40;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .nav-btn {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 4px; color: var(--text-muted); font-size: 11px; font-weight: 600;
+      position: relative;
+    }
+    .nav-btn.active { color: var(--accent); }
+    .nav-btn.active::before {
+      content: ''; position: absolute; top: 0; width: 34px; height: 3px;
+      border-radius: 0 0 4px 4px; background: var(--accent);
+    }
+
+    /* Section content */
+    .pad { padding: 14px 16px; }
+    .search-row { display: flex; gap: 8px; padding: 12px 16px 6px; }
+    .input, .textarea, .select {
+      width: 100%; background: var(--surface); color: var(--text);
+      border: 1px solid var(--border); border-radius: 12px;
+      padding: 11px 13px; font-size: 14px; outline: none;
+    }
+    .input:focus, .textarea:focus, .select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+    .textarea { resize: vertical; min-height: 82px; line-height: 1.5; }
+    .label {
+      display: block; font-size: 12px; font-weight: 600;
+      color: var(--text-muted); margin: 12px 0 6px;
+    }
+
+    /* Book Grid / Cards */
+    .book-list { display: flex; flex-direction: column; gap: 12px; padding: 10px 16px; }
+    .book-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 12px;
+      display: flex; gap: 13px; align-items: stretch;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+    }
+    .book-thumb {
+      width: 74px; height: 111px; border-radius: 9px; flex-shrink: 0;
+      object-fit: cover; background: var(--surface-2);
+      box-shadow: 0 4px 14px rgba(0,0,0,0.35);
+    }
+    .book-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .book-title {
+      font-weight: 700; font-size: 15px; line-height: 1.25;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .book-author { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+    .badges { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+    .badge {
+      font-size: 10.5px; font-weight: 600; padding: 3px 8px; border-radius: 99px;
+      background: var(--surface-2); color: var(--text-muted); border: 1px solid var(--border);
+    }
+    .badge-accent { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+    .book-meta { font-size: 11.5px; color: var(--text-muted); margin-top: 6px; }
+    .book-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 9px; }
+
+    /* Editor View */
+    .editor-shell { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+    .chapters-bar {
+      display: flex; gap: 6px; padding: 8px 14px;
+      overflow-x: auto; border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      scrollbar-width: none;
+    }
+    .chapters-bar::-webkit-scrollbar { display: none; }
+    .ch-pill {
+      padding: 7px 12px; border-radius: 99px; font-size: 12px; font-weight: 600;
+      background: var(--surface-2); color: var(--text-muted); white-space: nowrap;
+      border: 1px solid var(--border);
+    }
+    .ch-pill.active { background: var(--accent); color: #fff; border-color: transparent; }
+
+    .editor-toolbar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 6px 14px; gap: 8px;
+      background: var(--bg); border-bottom: 1px solid var(--border);
+      font-size: 11.5px; color: var(--text-muted);
+    }
+    .editor-title-input {
+      width: 100%; background: transparent; border: none; outline: none;
+      font-family: var(--font-read); font-size: 20px; font-weight: 700;
+      color: var(--text); padding: 14px 18px 6px;
+    }
+    .editor-textarea {
+      flex: 1; width: 100%; background: transparent; border: none; outline: none;
+      resize: none; color: var(--text);
+      font-family: var(--font-read); font-size: 16px; line-height: 1.72;
+      padding: 8px 18px 92px;
+    }
+    .editor-textarea.sans { font-family: var(--font-ui); font-size: 15px; line-height: 1.65; }
+
+    .fab-ai {
+      position: fixed; right: 16px; bottom: calc(var(--nav-h) + 14px);
+      background: linear-gradient(135deg, var(--accent), #9B6CFF);
+      color: #fff; border-radius: 99px; padding: 12px 18px;
+      font-size: 13.5px; font-weight: 700;
+      box-shadow: 0 8px 24px rgba(124,108,255,0.45);
+      display: none; align-items: center; gap: 7px; z-index: 30;
+    }
+    .fab-ai.show { display: inline-flex; }
+
+    /* Cards in Settings */
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 15px; margin-bottom: 13px;
+    }
+    .card-title { font-weight: 700; font-size: 14.5px; margin-bottom: 4px; display: flex; align-items: center; justify-content: space-between; }
+    .card-desc { font-size: 12px; color: var(--text-muted); line-height: 1.45; }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .chip {
+      padding: 6px 10px; border-radius: 99px; font-size: 11.5px; font-weight: 600;
+      background: var(--surface-2); color: var(--text-muted); border: 1px solid var(--border);
+    }
+    .chip.active { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+    .status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
+    .dot-ok { background: var(--success); }
+    .dot-warn { background: var(--gold); }
+
+    /* Modals & Bottom Sheets */
+    .overlay {
+      position: fixed; inset: 0; background: rgba(4,6,12,0.68);
+      backdrop-filter: blur(4px); z-index: 60;
+      display: none; align-items: flex-end; justify-content: center;
+    }
+    .overlay.open { display: flex; }
+    .sheet {
+      width: 100%; max-width: 640px; max-height: 92vh;
+      background: var(--surface); color: var(--text);
+      border-radius: 22px 22px 0 0; border-top: 1px solid var(--border);
+      display: flex; flex-direction: column; overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+    .sheet-full {
+      width: 100%; height: 100%; max-width: none; max-height: none;
+      border-radius: 0; border: none;
+    }
+    .sheet-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 13px 16px; border-bottom: 1px solid var(--border); gap: 8px;
+    }
+    .sheet-title { font-weight: 700; font-size: 15px; }
+    .sheet-body { flex: 1; overflow-y: auto; padding: 14px 16px; }
+    .sheet-foot { padding: 11px 16px; border-top: 1px solid var(--border); display: flex; gap: 8px; justify-content: flex-end; background: var(--surface); }
+
+    /* Cover Studio (Canva-style) */
+    .studio-canvas-wrap {
+      flex: 1; min-height: 220px; display: flex; align-items: center; justify-content: center;
+      padding: 12px; background: radial-gradient(circle at center, var(--surface-2), var(--bg));
+      overflow: hidden; position: relative;
+    }
+    #coverCanvas {
+      max-height: 100%; max-width: 100%;
+      width: auto; height: auto;
+      border-radius: 8px;
+      box-shadow: 0 18px 46px rgba(0,0,0,0.55);
+      touch-action: none;
+    }
+    .studio-tabs {
+      display: flex; overflow-x: auto; gap: 4px; padding: 7px 10px;
+      border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      scrollbar-width: none;
+    }
+    .studio-tab {
+      padding: 7px 11px; border-radius: 10px; font-size: 12px; font-weight: 600;
+      color: var(--text-muted); white-space: nowrap;
+    }
+    .studio-tab.active { background: var(--accent-soft); color: var(--accent); }
+    .studio-panel {
+      height: 215px; overflow-y: auto; padding: 11px 14px 18px;
+      background: var(--surface);
+    }
+    .tpl-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .tpl-card {
+      border-radius: 10px; padding: 10px 6px; text-align: center;
+      border: 2px solid transparent; color: #fff; font-size: 11px; font-weight: 700;
+      aspect-ratio: 2/3; display: flex; flex-direction: column; justify-content: center;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.28);
+    }
+    .tpl-card.active { border-color: var(--gold); }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .row-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+    .inline-ctrl { display: flex; align-items: center; gap: 8px; margin-top: 7px; }
+    .inline-ctrl label { font-size: 11.5px; color: var(--text-muted); min-width: 68px; }
+    .inline-ctrl input[type="range"] { flex: 1; accent-color: var(--accent); }
+    .inline-ctrl input[type="color"] { width: 38px; height: 32px; border: 1px solid var(--border); border-radius: 8px; background: none; padding: 1px; }
+
+    .layer-item {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 6px; padding: 8px 10px; border-radius: 10px;
+      background: var(--surface-2); margin-bottom: 6px;
+      border: 1px solid transparent; font-size: 12.5px;
+    }
+    .layer-item.selected { border-color: var(--accent); background: var(--accent-soft); }
+
+    /* Focus Mode */
+    body.focus-mode .bottom-nav,
+    body.focus-mode .chapters-bar,
+    body.focus-mode .topbar { display: none !important; }
+    body.focus-mode .tab-view { padding-bottom: 10px; }
+    body.focus-mode .fab-ai { bottom: 18px; }
+
+    /* Toast & Alerts */
+    .toast {
+      position: fixed; left: 50%; transform: translateX(-50%);
+      bottom: calc(var(--nav-h) + 14px);
+      background: #1E2233; color: #fff; border: 1px solid rgba(255,255,255,0.14);
+      padding: 10px 16px; border-radius: 99px; font-size: 12.5px; font-weight: 600;
+      box-shadow: var(--shadow); z-index: 120; opacity: 0; pointer-events: none;
+      transition: opacity 0.2s ease; max-width: 90%; text-align: center;
+    }
+    .toast.show { opacity: 1; }
+    .alert {
+      padding: 10px 12px; border-radius: 12px; font-size: 12.5px; line-height: 1.45;
+      margin-top: 10px;
+    }
+    .alert-err { background: rgba(240,98,110,0.14); color: var(--danger); border: 1px solid rgba(240,98,110,0.3); }
+    .alert-ok { background: rgba(69,201,150,0.14); color: var(--success); border: 1px solid rgba(69,201,150,0.3); }
+    .alert-info { background: var(--accent-soft); color: var(--text); border: 1px solid rgba(124,108,255,0.28); }
+    .ai-output {
+      white-space: pre-wrap; font-family: var(--font-read); font-size: 14.5px; line-height: 1.65;
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px;
+      padding: 12px; max-height: 240px; overflow-y: auto; margin-top: 10px;
+    }
+    .spinner {
+      width: 16px; height: 16px; border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: #fff; border-radius: 50%; animation: spin 0.7s linear infinite;
+      display: inline-block;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .char-row {
+      display: flex; align-items: flex-start; justify-content: space-between;
+      gap: 8px; padding: 9px 11px; border-radius: 11px;
+      background: var(--surface-2); margin-bottom: 7px; font-size: 12.5px;
+    }
+    .empty-state {
+      text-align: center; padding: 40px 20px; color: var(--text-muted); font-size: 13.5px;
+    }
+    .hidden { display: none !important; }
+    .mono { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 12px; }
+    .divider { height: 1px; background: var(--border); margin: 12px 0; }
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  </style>
+</head>
+<body>
+<div class="app-shell">
+
+  <!-- ===================== TAB 1: LIVROS ===================== -->
+  <section id="tab-books" class="tab-view active">
+    <div class="topbar">
+      <div class="brand">
+        <div class="brand-badge">A</div>
+        <div>AURA Escritor</div>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <button class="btn btn-ghost btn-sm" onclick="openImportModal()">Importar</button>
+        <button class="btn btn-primary btn-sm" onclick="openNewBookModal()">+ Novo</button>
+      </div>
+    </div>
+
+    <div class="search-row">
+      <input id="bookSearch" class="input" placeholder="Buscar livro, gênero ou autor..." oninput="renderBooks()" />
+    </div>
+
+    <div id="bookList" class="book-list"></div>
+  </section>
+
+  <!-- ===================== TAB 2: EDITOR ===================== -->
+  <section id="tab-editor" class="tab-view">
+    <div class="topbar">
+      <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">
+        <button class="btn-icon" title="Voltar aos livros" onclick="switchTab('books')">←</button>
+        <div style="min-width:0;">
+          <div id="edBookTitle" style="font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">—</div>
+          <div id="edSaveState" style="font-size:11px;color:var(--text-muted);">Salvo localmente</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:6px;flex-shrink:0;">
+        <button class="btn btn-gold btn-sm" onclick="openCoverStudio()">Capa / PDF</button>
+        <button class="btn-icon" title="Exportar" onclick="openExportModal()">↓</button>
+      </div>
+    </div>
+
+    <div class="chapters-bar" id="chaptersBar"></div>
+
+    <div class="editor-toolbar">
+      <div style="display:flex;align-items:center;gap:6px;">
+        <span id="edWordCount">0 palavras</span>
+        <span>•</span>
+        <button onclick="manageChapter('rename')" style="color:var(--accent);font-weight:600;">Renomear</button>
+        <button onclick="manageChapter('left')" title="Mover antes" style="color:var(--text-muted);">◀</button>
+        <button onclick="manageChapter('right')" title="Mover depois" style="color:var(--text-muted);">▶</button>
+        <button onclick="manageChapter('delete')" style="color:var(--danger);font-weight:600;">Excluir</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:5px;">
+        <button onclick="changeFontSize(-1)" style="font-weight:700;padding:2px 5px;">A-</button>
+        <button onclick="changeFontSize(1)" style="font-weight:700;padding:2px 5px;">A+</button>
+        <button onclick="toggleEditorFont()" id="fontToggleBtn" style="font-weight:600;padding:2px 6px;border-radius:6px;background:var(--surface-2);">Serif</button>
+        <button onclick="toggleFocusMode()" style="font-weight:600;padding:2px 6px;border-radius:6px;background:var(--surface-2);">Foco</button>
+      </div>
+    </div>
+
+    <div id="editorWrap" class="editor-shell">
+      <input id="chapterTitleInput" class="editor-title-input" placeholder="Título do capítulo" oninput="onChapterTitleInput()" />
+      <textarea id="chapterBodyInput" class="editor-textarea" placeholder="Comece a escrever seu capítulo aqui ou toque em 'IA' para gerar cenas, continuações e reescritas..." oninput="onChapterBodyInput()"></textarea>
+    </div>
+  </section>
+
+  <!-- Botao flutuante da IA no Editor -->
+  <button id="fabAi" class="fab-ai" onclick="openAiSheet()">✦ Escrever com IA</button>
+
+  <!-- ===================== TAB 3: CONFIGURACOES ===================== -->
+  <section id="tab-settings" class="tab-view">
+    <div class="topbar">
+      <div class="brand">Configurações</div>
+      <button class="btn btn-ghost btn-sm" id="themeBtn" onclick="toggleTheme()">Modo Claro</button>
+    </div>
+
+    <div class="pad">
+      <div class="card">
+        <div class="card-title">
+          <span>IA da Nuvem da NVIDIA</span>
+          <span id="storageBadge" class="badge badge-accent">Local</span>
+        </div>
+        <div class="card-desc">
+          Usa a API compatível com o padrão OpenAI da plataforma de nuvem da NVIDIA. Sua chave fica salva <strong>somente no seu aparelho</strong>.
+        </div>
+
+        <label class="label">Chave de API (NVIDIA)</label>
+        <div style="display:flex;gap:6px;">
+          <input id="cfgApiKey" type="password" class="input mono" placeholder="Cole sua chave nvapi-..." />
+          <button class="btn btn-ghost btn-sm" onclick="toggleKeyVisibility()">Ver</button>
+        </div>
+        <div id="keyStatusLine" style="font-size:11.5px;color:var(--text-muted);margin-top:5px;"></div>
+
+        <label class="label">URL Base do Endpoint</label>
+        <input id="cfgBaseUrl" class="input mono" placeholder="https://integrate.api.nvidia.com/v1" />
+
+        <label class="label">ID do Modelo de Texto</label>
+        <input id="cfgModelId" class="input mono" placeholder="Ex.: meta/llama-3.1-8b-instruct" />
+
+        <div class="chip-row">
+          <button class="chip" onclick="setModelPreset('meta/llama-3.1-8b-instruct')">llama-3.1-8b-instruct</button>
+          <button class="chip" onclick="setModelPreset('meta/llama-3.3-70b-instruct')">llama-3.3-70b-instruct</button>
+          <button class="chip" onclick="setModelPreset('mistralai/mistral-large-2-instruct')">mistral-large-2</button>
+        </div>
+        <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">
+          Dica: salve sua chave e clique em <em>Listar modelos</em> para consultar os IDs ativos diretamente na sua conta NVIDIA.
+        </div>
+
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;">
+          <button class="btn btn-primary" onclick="saveSettings()">Salvar configurações</button>
+          <button class="btn btn-ghost" onclick="requestModelsList()">Listar modelos</button>
+          <button class="btn btn-danger" onclick="clearSavedKey()">Remover chave</button>
+        </div>
+
+        <div id="modelsResult"></div>
+        <div id="settingsAlert"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Modo Demonstração (Offline)</div>
+        <div class="card-desc">
+          Permite testar o fluxo de geração, continuação e reescrita sem precisar de chave de API ou internet.
+        </div>
+        <div class="inline-ctrl" style="margin-top:10px;">
+          <input id="cfgDemoMode" type="checkbox" style="width:18px;height:18px;accent-color:var(--accent);" onchange="saveDemoToggle()" />
+          <label for="cfgDemoMode" style="min-width:0;color:var(--text);font-size:13px;">Ativar respostas simuladas quando não houver chave</label>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Backup da Biblioteca</div>
+        <div class="card-desc">Todos os livros, capítulos e capas ficam salvos automaticamente no aparelho (offline). Você também pode exportar ou restaurar um backup JSON completo.</div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;">
+          <button class="btn btn-ghost btn-sm" onclick="exportBackupJson()">Exportar backup (.json)</button>
+          <label class="btn btn-ghost btn-sm" style="cursor:pointer;">
+            Restaurar backup
+            <input type="file" accept=".json,application/json" class="hidden" onchange="importBackupJson(event)" />
+          </label>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Sobre o AURA Escritor</div>
+        <div class="card-desc">
+          Versão Android 1.0 • Armazenamento criptografado via Android Keystore (AES-256-GCM) no APK • Exportação nativa de PDF A5 offline com capa personalizada.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== BOTTOM NAV (3 ABAS) ===================== -->
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-tab="books" onclick="switchTab('books')">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+      Livros
+    </button>
+    <button class="nav-btn" data-tab="editor" onclick="switchTab('editor')">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+      Editor
+    </button>
+    <button class="nav-btn" data-tab="settings" onclick="switchTab('settings')">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      Configurações
+    </button>
+  </nav>
+</div>
+
+<!-- ===================== MODAL: NOVO / EDITAR LIVRO & PERSONAGENS ===================== -->
+<div id="bookModal" class="overlay">
+  <div class="sheet">
+    <div class="sheet-head">
+      <div class="sheet-title" id="bookModalTitle">Novo Livro</div>
+      <button class="btn-icon" onclick="closeOverlay('bookModal')">✕</button>
+    </div>
+    <div class="sheet-body">
+      <label class="label">Título do livro</label>
+      <input id="bmTitle" class="input" placeholder="Ex.: A Última Bússola de Cinzas" />
+
+      <div class="row-2">
+        <div>
+          <label class="label">Autor(a)</label>
+          <input id="bmAuthor" class="input" placeholder="Seu nome" />
+        </div>
+        <div>
+          <label class="label">Gênero</label>
+          <input id="bmGenre" class="input" placeholder="Fantasia, Romance..." />
+        </div>
+      </div>
+
+      <label class="label">Tom da narrativa</label>
+      <select id="bmTone" class="select">
+        <option value="Sombrio">Sombrio</option>
+        <option value="Leve">Leve</option>
+        <option value="Tenso">Tenso</option>
+        <option value="Romântico">Romântico</option>
+        <option value="Aventura">Aventura</option>
+      </select>
+
+      <label class="label">Sinopse (enviada na memória de contexto da IA)</label>
+      <textarea id="bmSynopsis" class="textarea" placeholder="Descreva o enredo principal, conflito e atmosfera..."></textarea>
+
+      <div id="bmCharsSection">
+        <div class="divider"></div>
+        <div class="row-between">
+          <div style="font-weight:700;font-size:13.5px;">Personagens</div>
+          <button class="btn btn-ghost btn-sm" onclick="addCharacterDraft()">+ Adicionar</button>
+        </div>
+        <div id="bmCharInputs" style="margin-top:8px;"></div>
+      </div>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn btn-ghost" onclick="closeOverlay('bookModal')">Cancelar</button>
+      <button class="btn btn-primary" onclick="saveBookModal()">Salvar livro</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== MODAL: IMPORTAR LIVRO ===================== -->
+<div id="importModal" class="overlay">
+  <div class="sheet">
+    <div class="sheet-head">
+      <div class="sheet-title">Importar livro já começado</div>
+      <button class="btn-icon" onclick="closeOverlay('importModal')">✕</button>
+    </div>
+    <div class="sheet-body">
+      <div class="card-desc">Cole o texto abaixo ou carregue um arquivo .txt / .md. O app detecta capítulos automaticamente quando encontra linhas como <strong>Capítulo 1</strong> ou <strong># Título</strong>.</div>
+      <label class="label">Título do livro</label>
+      <input id="impTitle" class="input" placeholder="Meu Livro Importado" />
+      <label class="label">Carregar arquivo (.txt ou .md)</label>
+      <input type="file" accept=".txt,.md,text/plain,text/markdown" class="input" onchange="loadImportFile(event)" />
+      <label class="label">Ou cole o texto aqui</label>
+      <textarea id="impText" class="textarea" style="min-height:170px;" placeholder="Capítulo 1&#10;Era uma noite silenciosa..."></textarea>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn btn-ghost" onclick="closeOverlay('importModal')">Cancelar</button>
+      <button class="btn btn-primary" onclick="confirmImportBook()">Importar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== MODAL: ASSISTENTE IA ===================== -->
+<div id="aiSheet" class="overlay">
+  <div class="sheet">
+    <div class="sheet-head">
+      <div class="sheet-title">✦ Assistente IA (NVIDIA)</div>
+      <button class="btn-icon" onclick="closeOverlay('aiSheet')">✕</button>
+    </div>
+    <div class="sheet-body">
+      <div class="chip-row" style="margin-top:0;">
+        <button class="chip active" data-action="write" onclick="selectAiAction('write')">Escrever do zero</button>
+        <button class="chip" data-action="continue" onclick="selectAiAction('continue')">Continuar história</button>
+        <button class="chip" data-action="rewrite" onclick="selectAiAction('rewrite')">Reescrever ou melhorar</button>
+        <button class="chip" data-action="expand" onclick="selectAiAction('expand')">Expandir cena</button>
+      </div>
+
+      <div id="aiSelectionNote" class="alert alert-info hidden"></div>
+
+      <label class="label">O que você quer que aconteça nesta parte?</label>
+      <textarea id="aiPromptInput" class="textarea" placeholder="Ex.: A protagonista encontra um bilhete escondido atrás do mapa e ouve passos no corredor..."></textarea>
+
+      <div class="row-3" style="margin-top:8px;">
+        <div>
+          <label class="label" style="margin-top:2px;">Ponto de vista</label>
+          <select id="aiPov" class="select" style="padding:8px 8px;font-size:12.5px;">
+            <option value="3ª pessoa">3ª pessoa</option>
+            <option value="1ª pessoa">1ª pessoa</option>
+          </select>
+        </div>
+        <div>
+          <label class="label" style="margin-top:2px;">Tom</label>
+          <select id="aiTone" class="select" style="padding:8px 8px;font-size:12.5px;">
+            <option value="Sombrio">Sombrio</option>
+            <option value="Leve">Leve</option>
+            <option value="Tenso">Tenso</option>
+            <option value="Romântico">Romântico</option>
+            <option value="Aventura">Aventura</option>
+          </select>
+        </div>
+        <div>
+          <label class="label" style="margin-top:2px;">Tamanho</label>
+          <select id="aiLength" class="select" style="padding:8px 8px;font-size:12.5px;">
+            <option value="curto">Curto (~200)</option>
+            <option value="medio" selected>Médio (~450)</option>
+            <option value="longo">Longo (~800)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="inline-ctrl" style="margin-top:10px;">
+        <input id="aiUseContext" type="checkbox" checked style="width:17px;height:17px;accent-color:var(--accent);" />
+        <label for="aiUseContext" style="min-width:0;color:var(--text);font-size:12px;">
+          Memória de contexto (sinopse + personagens + últimos parágrafos)
+        </label>
+      </div>
+
+      <div style="display:flex;gap:8px;margin-top:12px;">
+        <button id="aiGenerateBtn" class="btn btn-primary" style="flex:1;" onclick="runAiGeneration()">✦ Gerar texto</button>
+        <button id="aiCancelBtn" class="btn btn-danger hidden" onclick="cancelAiGeneration()">Cancelar</button>
+      </div>
+
+      <div id="aiStatus"></div>
+      <div id="aiResultWrap" class="hidden">
+        <div id="aiOutput" class="ai-output"></div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;">
+          <button class="btn btn-primary btn-sm" onclick="applyAiResult('append')">Inserir no final</button>
+          <button id="btnReplaceSel" class="btn btn-gold btn-sm hidden" onclick="applyAiResult('selection')">Substituir seleção</button>
+          <button class="btn btn-ghost btn-sm" onclick="applyAiResult('replace')">Substituir capítulo</button>
+          <button class="btn btn-ghost btn-sm" onclick="copyAiResult()">Copiar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== MODAL: EXPORTAR LIVRO ===================== -->
+<div id="exportModal" class="overlay">
+  <div class="sheet">
+    <div class="sheet-head">
+      <div class="sheet-title">Exportar livro</div>
+      <button class="btn-icon" onclick="closeOverlay('exportModal')">✕</button>
+    </div>
+    <div class="sheet-body">
+      <div class="card-desc" style="margin-bottom:12px;">Escolha o formato para baixar seu livro completo:</div>
+      <div style="display:flex;flex-direction:column;gap:9px;">
+        <button class="btn btn-gold" onclick="exportBookPdfNow()">📕 Exportar PDF completo (com Capa)</button>
+        <button class="btn btn-ghost" onclick="exportBookText('md')">📝 Exportar Markdown (.md)</button>
+        <button class="btn btn-ghost" onclick="exportBookText('txt')">📄 Exportar Texto simples (.txt)</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== MODAL FULLSCREEN: ESTUDIO DE CAPA (CANVA) ===================== -->
+<div id="coverStudio" class="overlay">
+  <div class="sheet sheet-full">
+    <div class="sheet-head">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <button class="btn-icon" onclick="closeCoverStudio()">←</button>
+        <div>
+          <div class="sheet-title">Estúdio de Capa</div>
+          <div style="font-size:11px;color:var(--text-muted);">Toque e arraste textos e enfeites</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <button class="btn btn-ghost btn-sm" onclick="saveCoverPng()">PNG</button>
+        <button class="btn btn-gold btn-sm" onclick="exportBookPdfNow()">PDF</button>
+      </div>
+    </div>
+
+    <div class="studio-canvas-wrap">
+      <canvas id="coverCanvas" width="600" height="900"></canvas>
+    </div>
+
+    <div class="studio-tabs">
+      <button class="studio-tab active" data-st="templates" onclick="switchStudioTab('templates')">Modelos</button>
+      <button class="studio-tab" data-st="text" onclick="switchStudioTab('text')">Texto</button>
+      <button class="studio-tab" data-st="fonts" onclick="switchStudioTab('fonts')">Fontes Web</button>
+      <button class="studio-tab" data-st="bg" onclick="switchStudioTab('bg')">Fundo</button>
+      <button class="studio-tab" data-st="elements" onclick="switchStudioTab('elements')">Elementos</button>
+      <button class="studio-tab" data-st="layers" onclick="switchStudioTab('layers')">Camadas</button>
+    </div>
+
+    <div id="studioPanel" class="studio-panel"></div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+// =========================================================================
+// ESTADO GLOBAL & PERSISTENCIA
+// =========================================================================
+const STORAGE_KEY = 'aura_escritor_state_v1';
+const SETTINGS_KEY = 'aura_escritor_settings_v1';
+const isNative = !!(window.AndroidBridge && window.AndroidBridge.isNativeAndroid && window.AndroidBridge.isNativeAndroid());
+
+let state = {
+  books: [],
+  activeBookId: null,
+  activeChapterId: null,
+  theme: 'dark',
+  fontSize: 16,
+  serif: true
+};
+
+let settings = {
+  apiKey: '',
+  baseUrl: 'https://integrate.api.nvidia.com/v1',
+  modelId: 'meta/llama-3.1-8b-instruct',
+  demoMode: true
+};
+
+let aiAction = 'write';
+let currentRequestId = null;
+let aiTimer = null;
+let aiStartTs = 0;
+let editorSelection = { start: 0, end: 0, text: '' };
+let abortControllerWeb = null;
+
+// Draft para modal de livro
+let editingBookId = null;
+let draftChars = [];
+
+// Estado do Estudio de Capa
+let studioTab = 'templates';
+let selectedLayerId = null;
+let coverUndoStack = [];
+let loadedFonts = new Set(['Inter', 'Lora', 'Cinzel', 'Playfair Display']);
+let bgImageCache = {};
+let dragging = null;
+let saveDebounce = null;
+
+const DEFAULT_COVER_TEMPLATES = [
+  {
+    id: 'fantasy', name: 'Fantasia Sombria',
+    bgType: 'gradient', c1: '#141322', c2: '#3D274D', angle: 160, overlay: 0.25,
+    titleColor: '#F3D28E', subColor: '#D6CEE6', authorColor: '#E5E0EE',
+    fontTitle: 'Cinzel', fontSub: 'Lora', fontAuthor: 'Inter', accent: '#E2B56E'
+  },
+  {
+    id: 'scifi', name: 'Sci-Fi Neon',
+    bgType: 'gradient', c1: '#070E1F', c2: '#0F4C75', angle: 145, overlay: 0.2,
+    titleColor: '#69F0FF', subColor: '#BCEEFF', authorColor: '#FFFFFF',
+    fontTitle: 'Orbitron', fontSub: 'Inter', fontAuthor: 'Inter', accent: '#00E5FF'
+  },
+  {
+    id: 'romance', name: 'Romance Suave',
+    bgType: 'gradient', c1: '#4A1D2F', c2: '#B55B73', angle: 155, overlay: 0.15,
+    titleColor: '#FFF0E6', subColor: '#FFDCE5', authorColor: '#FFF6F0',
+    fontTitle: 'Playfair Display', fontSub: 'Great Vibes', fontAuthor: 'Lora', accent: '#FFD2B8'
+  },
+  {
+    id: 'thriller', name: 'Suspense Noir',
+    bgType: 'gradient', c1: '#0D0E10', c2: '#2C2F36', angle: 180, overlay: 0.25,
+    titleColor: '#F04E58', subColor: '#D6D9E0', authorColor: '#E8EAF0',
+    fontTitle: 'Oswald', fontSub: 'Inter', fontAuthor: 'Inter', accent: '#F04E58'
+  },
+  {
+    id: 'adventure', name: 'Aventura Dourada',
+    bgType: 'gradient', c1: '#1F2C27', c2: '#7A5428', angle: 135, overlay: 0.2,
+    titleColor: '#FFE1A1', subColor: '#F4E5C8', authorColor: '#FFFFFF',
+    fontTitle: 'Bebas Neue', fontSub: 'Lora', fontAuthor: 'Inter', accent: '#F2C166'
+  },
+  {
+    id: 'classic', name: 'Clássico Editorial',
+    bgType: 'gradient', c1: '#F4EFE4', c2: '#DDD1BA', angle: 180, overlay: 0,
+    titleColor: '#241F1A', subColor: '#5B4E3F', authorColor: '#3A3128',
+    fontTitle: 'Cormorant Garamond', fontSub: 'Lora', fontAuthor: 'Cinzel', accent: '#8F6A38'
+  }
+];
+
+const CURATED_FONTS = [
+  { name: 'Cinzel', cat: 'Fantasia' },
+  { name: 'Uncial Antiqua', cat: 'Fantasia' },
+  { name: 'Playfair Display', cat: 'Clássico' },
+  { name: 'Cormorant Garamond', cat: 'Clássico' },
+  { name: 'EB Garamond', cat: 'Clássico' },
+  { name: 'Lora', cat: 'Clássico' },
+  { name: 'Great Vibes', cat: 'Romance' },
+  { name: 'Dancing Script', cat: 'Romance' },
+  { name: 'Orbitron', cat: 'Sci-Fi' },
+  { name: 'Syne', cat: 'Sci-Fi' },
+  { name: 'Bebas Neue', cat: 'Ação' },
+  { name: 'Oswald', cat: 'Suspense' },
+  { name: 'Creepster', cat: 'Terror' },
+  { name: 'Abril Fatface', cat: 'Editorial' },
+  { name: 'Montserrat', cat: 'Moderno' },
+  { name: 'Raleway', cat: 'Moderno' }
+];
+
+const SHAPES = [
+  { id: 'divider', label: 'Divisor' },
+  { id: 'frame', label: 'Moldura' },
+  { id: 'moon', label: 'Lua' },
+  { id: 'star', label: 'Estrela' },
+  { id: 'compass', label: 'Bússola' },
+  { id: 'diamond', label: 'Losango' },
+  { id: 'circle', label: 'Círculo' },
+  { id: 'line', label: 'Linha' },
+  { id: 'heart', label: 'Coração' },
+  { id: 'crown', label: 'Coroa' }
+];
+
+function uid(prefix = 'id') {
+  return prefix + '_' + Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
+}
+
+function makeDefaultCover(title, author, tpl = DEFAULT_COVER_TEMPLATES[0]) {
+  return {
+    templateId: tpl.id,
+    bgType: tpl.bgType,
+    bgColor1: tpl.c1,
+    bgColor2: tpl.c2,
+    bgAngle: tpl.angle,
+    bgImage: '',
+    overlay: tpl.overlay,
+    layers: [
+      {
+        id: uid('ly'), type: 'shape', shape: 'frame',
+        x: 300, y: 450, w: 516, h: 816, color: tpl.accent, opacity: 0.45
+      },
+      {
+        id: uid('ly'), type: 'shape', shape: 'compass',
+        x: 300, y: 210, w: 120, h: 120, color: tpl.accent, opacity: 0.85
+      },
+      {
+        id: uid('ly'), type: 'text', role: 'title',
+        text: title || 'Título do Livro',
+        x: 300, y: 415, maxWidth: 470, fontSize: 54,
+        fontFamily: tpl.fontTitle, color: tpl.titleColor,
+        bold: true, italic: false, align: 'center', shadow: true, letterSpacing: 2
+      },
+      {
+        id: uid('ly'), type: 'shape', shape: 'divider',
+        x: 300, y: 540, w: 220, h: 24, color: tpl.accent, opacity: 0.85
+      },
+      {
+        id: uid('ly'), type: 'text', role: 'subtitle',
+        text: 'UMA HISTÓRIA ORIGINAL',
+        x: 300, y: 585, maxWidth: 460, fontSize: 19,
+        fontFamily: tpl.fontSub, color: tpl.subColor,
+        bold: false, italic: false, align: 'center', shadow: false, letterSpacing: 4
+      },
+      {
+        id: uid('ly'), type: 'text', role: 'author',
+        text: (author || 'Autor').toUpperCase(),
+        x: 300, y: 785, maxWidth: 460, fontSize: 22,
+        fontFamily: tpl.fontAuthor, color: tpl.authorColor,
+        bold: true, italic: false, align: 'center', shadow: true, letterSpacing: 3
+      }
+    ]
+  };
+}
+
+function createSampleBook() {
+  const ch1 = {
+    id: uid('ch'),
+    title: 'O Relógio de Cinzas',
+    content: `A neblina desceu sobre o porto de Valéria antes que o sino da torre terminasse a décima badalada.\n\nLívia ajustou o capuz encharcado e apertou contra o peito a caixa de latão que herdara da avó. Dentro dela, a bússola não apontava para o norte — seu ponteiro trêmulo girava sempre em direção à montanha queimada, onde nenhuma estrada levava.\n\n— Você ainda vai abrir isso? — perguntou Cauã, surgindo da sombra do armazém com a lanterna quase apagada.\n\n— Só quando as luzes do farol morrerem — respondeu Lívia. — Porque depois disso ninguém mais vai conseguir nos ver partindo.`
+  };
+  const ch2 = {
+    id: uid('ch'),
+    title: 'A Travessia da Névoa',
+    content: `Quando o último barco deixou o cais, o mar parecia feito de vidro escuro. O único som era o estalar do remo e o tique-taque irregular da bússola.\n\nAo longe, três faíscas douradas acenderam no topo da serra. Alguém já os esperava.`
+  };
+  return {
+    id: uid('bk'),
+    title: 'A Última Bússola de Cinzas',
+    author: 'Clara Mendes',
+    genre: 'Fantasia',
+    tone: 'Sombrio',
+    synopsis: 'Em uma cidade portuária engolida pela névoa, Lívia herda uma bússola que aponta para a montanha queimada. Ao lado de Cauã, ela precisa atravessar o mar de cinzas antes que o farol se apague de vez.',
+    characters: [
+      { id: uid('c'), name: 'Lívia', role: 'Protagonista', desc: 'Cartógrafa obstinada, guarda a bússola de latão herdada da avó.' },
+      { id: uid('c'), name: 'Cauã', role: 'Aliado', desc: 'Jovem barqueiro que conhece as correntes secretas do porto.' },
+      { id: uid('c'), name: 'Mestre Orfeu', role: 'Antagonista', desc: 'Guardião da Torre do Sino que vigia quem tenta deixar a cidade.' }
+    ],
+    chapters: [ch1, ch2],
+    cover: makeDefaultCover('A Última Bússola de Cinzas', 'Clara Mendes', DEFAULT_COVER_TEMPLATES[0]),
+    updatedAt: Date.now()
+  };
+}
+
+function loadAll() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.books)) {
+        state = Object.assign(state, parsed);
+      }
+    }
+  } catch (e) {}
+
+  if (!state.books.length) {
+    const sample = createSampleBook();
+    state.books = [sample];
+    state.activeBookId = sample.id;
+    state.activeChapterId = sample.chapters[0].id;
+  }
+  if (!state.activeBookId || !getBook(state.activeBookId)) {
+    state.activeBookId = state.books[0].id;
+    state.activeChapterId = state.books[0].chapters[0]?.id || null;
+  }
+
+  // Configuracoes
+  if (isNative) {
+    try {
+      const cfg = JSON.parse(window.AndroidBridge.getApiConfig());
+      settings.baseUrl = cfg.baseUrl || settings.baseUrl;
+      settings.modelId = cfg.modelId || settings.modelId;
+      settings.hasNativeKey = !!cfg.hasKey;
+      settings.maskedKey = cfg.maskedKey || '';
+      const demoStored = localStorage.getItem('aura_demo_mode');
+      settings.demoMode = demoStored === null ? !cfg.hasKey : demoStored === 'true';
+    } catch (e) {}
+  } else {
+    try {
+      const rawS = localStorage.getItem(SETTINGS_KEY);
+      if (rawS) settings = Object.assign(settings, JSON.parse(rawS));
+    } catch (e) {}
+  }
+
+  applyTheme(state.theme === 'light' ? 'light' : 'dark');
+  syncSettingsUi();
+  renderBooks();
+  renderEditor();
+  saveStateNow();
+}
+
+function saveStateNow() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch (e) {
+    showToast('Espaço local cheio. Tente reduzir o tamanho da imagem de capa.');
+  }
+}
+
+function saveStateDebounced() {
+  const lbl = document.getElementById('edSaveState');
+  if (lbl) lbl.textContent = 'Salvando...';
+  clearTimeout(saveDebounce);
+  saveDebounce = setTimeout(() => {
+    saveStateNow();
+    if (lbl) lbl.textContent = 'Salvo localmente';
+  }, 350);
+}
+
+function getBook(id = state.activeBookId) {
+  return state.books.find(b => b.id === id) || null;
+}
+
+function getChapter(book = getBook(), chId = state.activeChapterId) {
+  if (!book) return null;
+  return book.chapters.find(c => c.id === chId) || book.chapters[0] || null;
+}
+
+function countWords(str) {
+  const t = (str || '').trim();
+  return t ? t.split(/\s+/).length : 0;
+}
+
+function bookWordCount(book) {
+  return (book.chapters || []).reduce((sum, c) => sum + countWords(c.content), 0);
+}
+
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+function openOverlay(id) { document.getElementById(id).classList.add('open'); }
+function closeOverlay(id) { document.getElementById(id).classList.remove('open'); }
+
+// Android hardware Back button handler
+window.handleAndroidBack = function() {
+  if (document.body.classList.contains('focus-mode')) {
+    document.body.classList.remove('focus-mode');
+    return true;
+  }
+  const openOverlays = ['coverStudio', 'aiSheet', 'exportModal', 'importModal', 'bookModal'];
+  for (const id of openOverlays) {
+    const el = document.getElementById(id);
+    if (el && el.classList.contains('open')) {
+      if (id === 'coverStudio') closeCoverStudio();
+      else closeOverlay(id);
+      return true;
+    }
+  }
+  const activeTab = document.querySelector('.tab-view.active')?.id;
+  if (activeTab && activeTab !== 'tab-books') {
+    switchTab('books');
+    return true;
+  }
+  return false;
+};
+
+// =========================================================================
+// NAVEGACAO & TEMA
+// =========================================================================
+function switchTab(tab) {
+  document.querySelectorAll('.tab-view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + tab).classList.add('active');
+  document.querySelector(`.nav-btn[data-tab="${tab}"]`).classList.add('active');
+  document.getElementById('fabAi').classList.toggle('show', tab === 'editor');
+  if (tab === 'books') renderBooks();
+  if (tab === 'editor') renderEditor();
+  if (tab === 'settings') syncSettingsUi();
+}
+
+function applyTheme(theme) {
+  state.theme = theme;
+  document.documentElement.setAttribute('data-theme', theme);
+  const btn = document.getElementById('themeBtn');
+  if (btn) btn.textContent = theme === 'dark' ? 'Modo Claro' : 'Modo Escuro';
+  if (isNative) {
+    try { window.AndroidBridge.setSystemTheme(theme === 'dark'); } catch (e) {}
+  }
+}
+
+function toggleTheme() {
+  applyTheme(state.theme === 'dark' ? 'light' : 'dark');
+  saveStateNow();
+}
+
+// =========================================================================
+// BIBLIOTECA DE LIVROS
+// =========================================================================
+function renderBooks() {
+  const q = (document.getElementById('bookSearch')?.value || '').trim().toLowerCase();
+  const list = document.getElementById('bookList');
+  const books = state.books
+    .filter(b => !q || (b.title + ' ' + b.genre + ' ' + b.author).toLowerCase().includes(q))
+    .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+
+  if (!books.length) {
+    list.innerHTML = `<div class="empty-state">Nenhum livro encontrado.<br><br><button class="btn btn-primary" onclick="openNewBookModal()">Criar primeiro livro</button></div>`;
+    return;
+  }
+
+  list.innerHTML = books.map(b => {
+    const words = bookWordCount(b);
+    const chCount = (b.chapters || []).length;
+    return `
+      <div class="book-card">
+        <canvas class="book-thumb" width="148" height="222" data-thumb="${b.id}"></canvas>
+        <div class="book-info">
+          <div class="book-title">${esc(b.title)}</div>
+          <div class="book-author">${esc(b.author || 'Sem autor')}</div>
+          <div class="badges">
+            ${b.genre ? `<span class="badge badge-accent">${esc(b.genre)}</span>` : ''}
+            ${b.tone ? `<span class="badge">${esc(b.tone)}</span>` : ''}
+          </div>
+          <div class="book-meta">${chCount} cap. • ${words} palavras • ${(b.characters || []).length} pers.</div>
+          <div class="book-actions">
+            <button class="btn btn-primary btn-sm" onclick="openBookInEditor('${b.id}')">Abrir</button>
+            <button class="btn btn-gold btn-sm" onclick="openBookCover('${b.id}')">Capa / PDF</button>
+            <button class="btn btn-ghost btn-sm" onclick="openEditBookModal('${b.id}')">Detalhes</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteBook('${b.id}')">Excluir</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  // Render miniaturas reais das capas
+  books.forEach(b => {
+    const cvs = list.querySelector(`canvas[data-thumb="${b.id}"]`);
+    if (cvs && b.cover) drawCoverToCanvas(cvs, b.cover, 148, 222, null);
+  });
+}
+
+function esc(s) {
+  return String(s || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+}
+
+function openBookInEditor(bookId) {
+  const b = getBook(bookId);
+  if (!b) return;
+  state.activeBookId = b.id;
+  if (!b.chapters.length) b.chapters.push({ id: uid('ch'), title: 'Capítulo 1', content: '' });
+  state.activeChapterId = b.chapters[0].id;
+  saveStateNow();
+  switchTab('editor');
+}
+
+function openBookCover(bookId) {
+  state.activeBookId = bookId;
+  saveStateNow();
+  openCoverStudio();
+}
+
+function openNewBookModal() {
+  editingBookId = null;
+  draftChars = [];
+  document.getElementById('bookModalTitle').textContent = 'Novo Livro';
+  document.getElementById('bmTitle').value = '';
+  document.getElementById('bmAuthor').value = '';
+  document.getElementById('bmGenre').value = 'Fantasia';
+  document.getElementById('bmTone').value = 'Aventura';
+  document.getElementById('bmSynopsis').value = '';
+  renderDraftChars();
+  openOverlay('bookModal');
+}
+
+function openEditBookModal(bookId) {
+  const b = getBook(bookId);
+  if (!b) return;
+  editingBookId = b.id;
+  draftChars = (b.characters || []).map(c => Object.assign({}, c));
+  document.getElementById('bookModalTitle').textContent = 'Detalhes e Personagens';
+  document.getElementById('bmTitle').value = b.title || '';
+  document.getElementById('bmAuthor').value = b.author || '';
+  document.getElementById('bmGenre').value = b.genre || '';
+  document.getElementById('bmTone').value = b.tone || 'Sombrio';
+  document.getElementById('bmSynopsis').value = b.synopsis || '';
+  renderDraftChars();
+  openOverlay('bookModal');
+}
+
+function addCharacterDraft() {
+  draftChars.push({ id: uid('c'), name: '', role: '', desc: '' });
+  renderDraftChars();
+}
+
+function removeCharacterDraft(idx) {
+  draftChars.splice(idx, 1);
+  renderDraftChars();
+}
+
+function renderDraftChars() {
+  const wrap = document.getElementById('bmCharInputs');
+  if (!draftChars.length) {
+    wrap.innerHTML = `<div style="font-size:12px;color:var(--text-muted);padding:6px 0;">Nenhum personagem adicionado ainda.</div>`;
+    return;
+  }
+  wrap.innerHTML = draftChars.map((c, i) => `
+    <div style="background:var(--surface-2);border-radius:12px;padding:9px;margin-bottom:8px;">
+      <div style="display:flex;gap:6px;margin-bottom:6px;">
+        <input class="input" style="padding:8px;" placeholder="Nome" value="${esc(c.name)}" oninput="draftChars[${i}].name=this.value" />
+        <input class="input" style="padding:8px;" placeholder="Papel" value="${esc(c.role)}" oninput="draftChars[${i}].role=this.value" />
+        <button class="btn btn-danger btn-sm" onclick="removeCharacterDraft(${i})">✕</button>
+      </div>
+      <input class="input" style="padding:8px;" placeholder="Traços, aparência ou objetivo..." value="${esc(c.desc)}" oninput="draftChars[${i}].desc=this.value" />
+    </div>
+  `).join('');
+}
+
+function saveBookModal() {
+  const title = document.getElementById('bmTitle').value.trim();
+  if (!title) { showToast('Informe o título do livro.'); return; }
+  const author = document.getElementById('bmAuthor').value.trim() || 'Autor';
+  const genre = document.getElementById('bmGenre').value.trim();
+  const tone = document.getElementById('bmTone').value;
+  const synopsis = document.getElementById('bmSynopsis').value.trim();
+  const characters = draftChars.filter(c => c.name.trim());
+
+  if (editingBookId) {
+    const b = getBook(editingBookId);
+    if (b) {
+      b.title = title; b.author = author; b.genre = genre;
+      b.tone = tone; b.synopsis = synopsis; b.characters = characters;
+      b.updatedAt = Date.now();
+    }
+    showToast('Livro atualizado!');
+  } else {
+    const nb = {
+      id: uid('bk'), title, author, genre, tone, synopsis, characters,
+      chapters: [{ id: uid('ch'), title: 'Capítulo 1', content: '' }],
+      cover: makeDefaultCover(title, author, DEFAULT_COVER_TEMPLATES[0]),
+      updatedAt: Date.now()
+    };
+    state.books.unshift(nb);
+    state.activeBookId = nb.id;
+    state.activeChapterId = nb.chapters[0].id;
+    showToast('Livro criado!');
+  }
+  saveStateNow();
+  closeOverlay('bookModal');
+  renderBooks();
+  renderEditor();
+}
+
+function deleteBook(bookId) {
+  const b = getBook(bookId);
+  if (!b) return;
+  if (!confirm(`Excluir o livro "${b.title}" e todos os capítulos?`)) return;
+  state.books = state.books.filter(x => x.id !== bookId);
+  if (state.activeBookId === bookId) {
+    state.activeBookId = state.books[0]?.id || null;
+    state.activeChapterId = state.books[0]?.chapters[0]?.id || null;
+  }
+  saveStateNow();
+  renderBooks();
+  showToast('Livro excluído.');
+}
+
+// Importar livro ja comecado
+function openImportModal() {
+  document.getElementById('impTitle').value = '';
+  document.getElementById('impText').value = '';
+  openOverlay('importModal');
+}
+
+function loadImportFile(ev) {
+  const file = ev.target.files?.[0];
+  if (!file) return;
+  if (!document.getElementById('impTitle').value.trim()) {
+    document.getElementById('impTitle').value = file.name.replace(/\.(txt|md)$/i, '');
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    document.getElementById('impText').value = String(reader.result || '');
+  };
+  reader.readAsText(file, 'UTF-8');
+}
+
+function confirmImportBook() {
+  const raw = document.getElementById('impText').value.trim();
+  const title = document.getElementById('impTitle').value.trim() || 'Livro Importado';
+  if (!raw) { showToast('Cole o texto ou selecione um arquivo primeiro.'); return; }
+
+  const lines = raw.split(/\r?\n/);
+  const chapters = [];
+  let curTitle = 'Capítulo 1';
+  let curBuf = [];
+  const headingRe = /^\s*(#{1,3}\s+.+|cap[ií]tulo\s+\d+.*|pr[oó]logo.*|ep[ií]logo.*)$/i;
+
+  for (const line of lines) {
+    if (headingRe.test(line) && (curBuf.join('').trim() || chapters.length > 0)) {
+      if (curBuf.join('').trim()) {
+        chapters.push({ id: uid('ch'), title: curTitle.replace(/^#+\s*/, ''), content: curBuf.join('\n').trim() });
+      }
+      curTitle = line.trim().replace(/^#+\s*/, '');
+      curBuf = [];
+    } else if (headingRe.test(line) && !curBuf.join('').trim()) {
+      curTitle = line.trim().replace(/^#+\s*/, '');
+    } else {
+      curBuf.push(line);
+    }
+  }
+  if (curBuf.join('').trim() || !chapters.length) {
+    chapters.push({ id: uid('ch'), title: curTitle, content: curBuf.join('\n').trim() });
+  }
+
+  const nb = {
+    id: uid('bk'), title, author: 'Autor', genre: 'Ficção', tone: 'Aventura',
+    synopsis: '', characters: [], chapters,
+    cover: makeDefaultCover(title, 'Autor', DEFAULT_COVER_TEMPLATES[4]),
+    updatedAt: Date.now()
+  };
+  state.books.unshift(nb);
+  state.activeBookId = nb.id;
+  state.activeChapterId = chapters[0].id;
+  saveStateNow();
+  closeOverlay('importModal');
+  switchTab('editor');
+  showToast(`Importado com ${chapters.length} capítulo(s)!`);
+}
+
+// =========================================================================
+// EDITOR DE CAPITULOS
+// =========================================================================
+function renderEditor() {
+  const b = getBook();
+  if (!b) {
+    document.getElementById('edBookTitle').textContent = 'Nenhum livro selecionado';
+    document.getElementById('chaptersBar').innerHTML = '';
+    document.getElementById('chapterTitleInput').value = '';
+    document.getElementById('chapterBodyInput').value = '';
+    return;
+  }
+  if (!b.chapters.length) {
+    b.chapters.push({ id: uid('ch'), title: 'Capítulo 1', content: '' });
+  }
+  let ch = getChapter(b);
+  state.activeChapterId = ch.id;
+
+  document.getElementById('edBookTitle').textContent = b.title;
+  const bar = document.getElementById('chaptersBar');
+  bar.innerHTML = b.chapters.map((c, idx) => `
+    <button class="ch-pill ${c.id === ch.id ? 'active' : ''}" onclick="selectChapter('${c.id}')">
+      ${idx + 1}. ${esc(c.title || 'Sem título')}
+    </button>
+  `).join('') + `<button class="ch-pill" onclick="addChapter()" style="color:var(--accent);">+ Cap</button>`;
+
+  document.getElementById('chapterTitleInput').value = ch.title || '';
+  const bodyEl = document.getElementById('chapterBodyInput');
+  bodyEl.value = ch.content || '';
+  bodyEl.style.fontSize = (state.fontSize || 16) + 'px';
+  bodyEl.classList.toggle('sans', !state.serif);
+  document.getElementById('fontToggleBtn').textContent = state.serif ? 'Serif' : 'Sans';
+  document.getElementById('edWordCount').textContent = countWords(ch.content) + ' palavras';
+}
+
+function selectChapter(id) {
+  state.activeChapterId = id;
+  saveStateNow();
+  renderEditor();
+}
+
+function addChapter() {
+  const b = getBook();
+  if (!b) return;
+  const nc = { id: uid('ch'), title: `Capítulo ${b.chapters.length + 1}`, content: '' };
+  b.chapters.push(nc);
+  state.activeChapterId = nc.id;
+  b.updatedAt = Date.now();
+  saveStateNow();
+  renderEditor();
+  showToast('Novo capítulo criado.');
+}
+
+function manageChapter(action) {
+  const b = getBook();
+  if (!b) return;
+  const idx = b.chapters.findIndex(c => c.id === state.activeChapterId);
+  if (idx < 0) return;
+
+  if (action === 'rename') {
+    const nn = prompt('Novo título do capítulo:', b.chapters[idx].title);
+    if (nn !== null && nn.trim()) {
+      b.chapters[idx].title = nn.trim();
+      saveStateNow();
+      renderEditor();
+    }
+  } else if (action === 'left' && idx > 0) {
+    [b.chapters[idx - 1], b.chapters[idx]] = [b.chapters[idx], b.chapters[idx - 1]];
+    saveStateNow();
+    renderEditor();
+  } else if (action === 'right' && idx < b.chapters.length - 1) {
+    [b.chapters[idx + 1], b.chapters[idx]] = [b.chapters[idx], b.chapters[idx + 1]];
+    saveStateNow();
+    renderEditor();
+  } else if (action === 'delete') {
+    if (b.chapters.length <= 1) { showToast('O livro precisa ter pelo menos 1 capítulo.'); return; }
+    if (!confirm(`Excluir "${b.chapters[idx].title}"?`)) return;
+    b.chapters.splice(idx, 1);
+    state.activeChapterId = b.chapters[Math.max(0, idx - 1)].id;
+    saveStateNow();
+    renderEditor();
+  }
+}
+
+function onChapterTitleInput() {
+  const b = getBook();
+  const ch = getChapter(b);
+  if (!ch) return;
+  ch.title = document.getElementById('chapterTitleInput').value;
+  b.updatedAt = Date.now();
+  saveStateDebounced();
+  const pill = document.querySelector(`.ch-pill.active`);
+  const idx = b.chapters.findIndex(c => c.id === ch.id);
+  if (pill) pill.textContent = `${idx + 1}. ${ch.title || 'Sem título'}`;
+}
+
+function onChapterBodyInput() {
+  const b = getBook();
+  const ch = getChapter(b);
+  if (!ch) return;
+  ch.content = document.getElementById('chapterBodyInput').value;
+  b.updatedAt = Date.now();
+  document.getElementById('edWordCount').textContent = countWords(ch.content) + ' palavras';
+  saveStateDebounced();
+}
+
+function changeFontSize(delta) {
+  state.fontSize = Math.max(12, Math.min(26, (state.fontSize || 16) + delta));
+  document.getElementById('chapterBodyInput').style.fontSize = state.fontSize + 'px';
+  saveStateNow();
+}
+
+function toggleEditorFont() {
+  state.serif = !state.serif;
+  saveStateNow();
+  renderEditor();
+}
+
+function toggleFocusMode() {
+  document.body.classList.toggle('focus-mode');
+  if (document.body.classList.contains('focus-mode')) {
+    showToast('Modo foco ativado (use Voltar para sair)');
+  }
+}
+
+// =========================================================================
+// ASSISTENTE IA (NVIDIA CLOUD OPENAI-COMPATIBLE)
+// =========================================================================
+function openAiSheet() {
+  const b = getBook();
+  if (!b) { showToast('Crie ou abra um livro primeiro.'); return; }
+  const ta = document.getElementById('chapterBodyInput');
+  editorSelection = {
+    start: ta.selectionStart || 0,
+    end: ta.selectionEnd || 0,
+    text: (ta.value || '').slice(ta.selectionStart || 0, ta.selectionEnd || 0).trim()
+  };
+  document.getElementById('aiTone').value = b.tone || 'Sombrio';
+  document.getElementById('aiStatus').innerHTML = '';
+  document.getElementById('aiResultWrap').classList.add('hidden');
+  document.getElementById('btnReplaceSel').classList.toggle('hidden', !editorSelection.text);
+
+  const selNote = document.getElementById('aiSelectionNote');
+  if (editorSelection.text) {
+    selNote.textContent = `Trecho selecionado (${countWords(editorSelection.text)} palavras) pronto para reescrita ou expansão.`;
+    selNote.classList.remove('hidden');
+    selectAiAction('rewrite');
+  } else {
+    selNote.classList.add('hidden');
+    selectAiAction(getChapter(b)?.content?.trim() ? 'continue' : 'write');
+  }
+  openOverlay('aiSheet');
+}
+
+function selectAiAction(act) {
+  aiAction = act;
+  document.querySelectorAll('#aiSheet .chip[data-action]').forEach(c => {
+    c.classList.toggle('active', c.dataset.action === act);
+  });
+}
+
+function buildAiMessages() {
+  const b = getBook();
+  const ch = getChapter(b);
+  const idea = document.getElementById('aiPromptInput').value.trim();
+  const pov = document.getElementById('aiPov').value;
+  const tone = document.getElementById('aiTone').value;
+  const len = document.getElementById('aiLength').value;
+  const useCtx = document.getElementById('aiUseContext').checked;
+
+  const targetWords = len === 'curto' ? '180 a 240' : len === 'longo' ? '700 a 900' : '400 a 500';
+  const maxTokens = len === 'curto' ? 500 : len === 'longo' ? 1600 : 950;
+
+  let systemMsg = `Você é um escritor literário brasileiro experiente e coautor criativo.
+Escreva sempre em português do Brasil natural, fluido e envolvente.
+Regras:
+- Ponto de vista: ${pov}.
+- Tom narrativo: ${tone}.
+- Tamanho aproximado: ${targetWords} palavras.
+- Entregue APENAS o texto da cena/capítulo, sem introduções, comentários ou listas.`;
+
+  let userParts = [];
+  if (useCtx && b) {
+    userParts.push(`LIVRO: ${b.title} (${b.genre || 'Ficção'})`);
+    if (b.synopsis) userParts.push(`SINOPSE:\n${b.synopsis}`);
+    if (b.characters && b.characters.length) {
+      const charTxt = b.characters.map(c => `- ${c.name} (${c.role || 'Personagem'}): ${c.desc || ''}`).join('\n');
+      userParts.push(`PERSONAGENS:\n${charTxt}`);
+    }
+  }
+
+  const tail = (ch?.content || '').trim().slice(-1800);
+  if (aiAction === 'write') {
+    userParts.push(`TAREFA: Escreva uma nova cena ou capítulo do zero com base na ideia a seguir.\nIDEIA: ${idea || 'Desenvolva o próximo acontecimento importante da história.'}`);
+  } else if (aiAction === 'continue') {
+    if (tail) userParts.push(`FINAL ATUAL DO CAPÍTULO:\n${tail}`);
+    userParts.push(`TAREFA: Continue a história exatamente do ponto onde parou, mantendo estilo, ritmo e voz.\nDIRECIONAMENTO: ${idea || 'Avance a tensão e os diálogos naturalmente.'}`);
+  } else if (aiAction === 'rewrite') {
+    const src = editorSelection.text || idea || tail;
+    userParts.push(`TRECHO PARA REESCREVER/MELHORAR:\n${src}`);
+    userParts.push(`TAREFA: Reescreva e aprimore o trecho com mais expressividade, ritmo e vocabulário rico.\nINSTRUÇÃO EXTRA: ${idea || 'Mantenha o sentido original, elevando a qualidade literária.'}`);
+  } else if (aiAction === 'expand') {
+    const src = editorSelection.text || tail;
+    userParts.push(`CENA BASE:\n${src}`);
+    userParts.push(`TAREFA: Expanda a cena adicionando detalhes sensoriais, ações, reações e diálogos naturais.\nFOCO: ${idea || 'Aprofunde a atmosfera e o conflito.'}`);
+  }
+
+  return {
+    messages: [
+      { role: 'system', content: systemMsg },
+      { role: 'user', content: userParts.join('\n\n') }
+    ],
+    max_tokens: maxTokens,
+    temperature: 0.8
+  };
+}
+
+function setAiLoading(loading) {
+  document.getElementById('aiGenerateBtn').disabled = loading;
+  document.getElementById('aiCancelBtn').classList.toggle('hidden', !loading);
+  const statusEl = document.getElementById('aiStatus');
+  clearInterval(aiTimer);
+  if (loading) {
+    aiStartTs = Date.now();
+    statusEl.innerHTML = `<div class="alert alert-info" style="display:flex;align-items:center;gap:8px;"><span class="spinner" style="border-top-color:var(--accent);"></span><span>Gerando texto na nuvem da NVIDIA... <strong id="aiSec">0s</strong></span></div>`;
+    aiTimer = setInterval(() => {
+      const sec = Math.floor((Date.now() - aiStartTs) / 1000);
+      const sp = document.getElementById('aiSec');
+      if (sp) sp.textContent = sec + 's';
+    }, 500);
+  }
+}
+
+function runAiGeneration() {
+  const payload = buildAiMessages();
+  const hasRealKey = isNative ? settings.hasNativeKey : !!settings.apiKey;
+
+  if (!hasRealKey && settings.demoMode) {
+    setAiLoading(true);
+    currentRequestId = 'demo_' + Date.now();
+    const myId = currentRequestId;
+    setTimeout(() => {
+      if (currentRequestId !== myId) return;
+      clearInterval(aiTimer);
+      setAiLoading(false);
+      currentRequestId = null;
+      const b = getBook();
+      const firstChar = b?.characters?.[0]?.name || 'a protagonista';
+      const tone = document.getElementById('aiTone').value.toLowerCase();
+      const idea = document.getElementById('aiPromptInput').value.trim();
+      const demoTxt = `[Modo Demonstração — Configure sua chave NVIDIA em Configurações para texto real]\n\nO silêncio caiu de modo ${tone} sobre o ambiente enquanto ${firstChar} analisava o que acabara de acontecer. ${idea ? 'Diante daquela ideia — ' + idea + ' — ' : ''}cada sombra parecia guardar uma resposta que ainda não podia ser dita em voz alta.\n\n— Não temos muito tempo — murmurou, olhando pela fresta da porta. — Se partirmos agora, talvez ainda dê para mudar o rumo desta história.\n\nDo lado de fora, o vento carregou o som distante de passos apressados, confirmando que a espera finalmente havia terminado.`;
+      showAiSuccess(demoTxt);
+    }, 1100);
+    return;
+  }
+
+  if (!hasRealKey) {
+    showAiError('Configure sua chave de API da nuvem da NVIDIA na aba Configurações (ou ative o Modo Demonstração).');
+    return;
+  }
+
+  setAiLoading(true);
+  document.getElementById('aiResultWrap').classList.add('hidden');
+  currentRequestId = uid('req');
+
+  const body = Object.assign({ model: settings.modelId }, payload);
+
+  if (isNative) {
+    window.AndroidBridge.generateText(currentRequestId, JSON.stringify(body));
+  } else {
+    abortControllerWeb = new AbortController();
+    const base = (settings.baseUrl || 'https://integrate.api.nvidia.com/v1').replace(/\/+$/, '').replace(/\/chat\/completions$/, '');
+    fetch(base + '/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + settings.apiKey
+      },
+      body: JSON.stringify(body),
+      signal: abortControllerWeb.signal
+    })
+      .then(async res => {
+        const text = await res.text();
+        if (!res.ok) {
+          if (res.status === 401 || res.status === 403) throw new Error('Chave de API inválida ou sem permissão.');
+          if (res.status === 429) throw new Error('Limite de uso atingido (429). Tente novamente em instantes.');
+          if (res.status === 404) throw new Error('Endpoint ou modelo não encontrado (404).');
+          throw new Error(`Erro da API (${res.status}).`);
+        }
+        const json = JSON.parse(text);
+        const content = json?.choices?.[0]?.message?.content?.trim();
+        if (!content) throw new Error('Resposta vazia da IA.');
+        window.onNativeAiResult(currentRequestId, 'true', content, '');
+      })
+      .catch(err => {
+        if (err.name === 'AbortError') {
+          window.onNativeAiResult(currentRequestId, 'false', '', 'Geração cancelada.');
+        } else {
+          window.onNativeAiResult(currentRequestId, 'false', '', 'Falha na conexão (no navegador comum pode haver bloqueio CORS; no APK Android funciona direto): ' + err.message);
+        }
+      });
+  }
+}
+
+function cancelAiGeneration() {
+  if (!currentRequestId) return;
+  if (currentRequestId.startsWith('demo_')) {
+    currentRequestId = null;
+    setAiLoading(false);
+    showAiError('Geração cancelada.');
+    return;
+  }
+  if (isNative) {
+    window.AndroidBridge.cancelGeneration(currentRequestId);
+  } else if (abortControllerWeb) {
+    abortControllerWeb.abort();
+  }
+  currentRequestId = null;
+  setAiLoading(false);
+  showAiError('Geração cancelada.');
+}
+
+window.onNativeAiResult = function(reqId, okStr, text, errMsg) {
+  if (currentRequestId && reqId !== currentRequestId) return;
+  currentRequestId = null;
+  setAiLoading(false);
+  if (okStr === 'true') {
+    showAiSuccess(text);
+  } else {
+    showAiError(errMsg || 'Erro desconhecido ao gerar texto.');
+  }
+};
+
+function showAiSuccess(text) {
+  document.getElementById('aiStatus').innerHTML = `<div class="alert alert-ok">Texto gerado com sucesso! Revise abaixo e escolha onde inserir.</div>`;
+  document.getElementById('aiOutput').textContent = text;
+  document.getElementById('aiResultWrap').classList.remove('hidden');
+}
+
+function showAiError(msg) {
+  document.getElementById('aiStatus').innerHTML = `<div class="alert alert-err">${esc(msg)}</div>`;
+}
+
+function applyAiResult(mode) {
+  const txt = document.getElementById('aiOutput').textContent.trim();
+  const ta = document.getElementById('chapterBodyInput');
+  if (!txt) return;
+  if (mode === 'append') {
+    ta.value = ta.value.trim() ? ta.value.trimEnd() + '\n\n' + txt : txt;
+  } else if (mode === 'replace') {
+    ta.value = txt;
+  } else if (mode === 'selection') {
+    ta.value = ta.value.slice(0, editorSelection.start) + txt + ta.value.slice(editorSelection.end);
+  }
+  onChapterBodyInput();
+  closeOverlay('aiSheet');
+  showToast('Texto aplicado ao capítulo!');
+}
+
+function copyAiResult() {
+  const txt = document.getElementById('aiOutput').textContent;
+  navigator.clipboard?.writeText(txt).then(() => showToast('Copiado!'));
+}
+
+// =========================================================================
+// CONFIGURACOES
+// =========================================================================
+function syncSettingsUi() {
+  document.getElementById('cfgBaseUrl').value = settings.baseUrl || 'https://integrate.api.nvidia.com/v1';
+  document.getElementById('cfgModelId').value = settings.modelId || 'meta/llama-3.1-8b-instruct';
+  document.getElementById('cfgDemoMode').checked = !!settings.demoMode;
+  document.getElementById('cfgApiKey').value = isNative ? '' : (settings.apiKey || '');
+
+  const badge = document.getElementById('storageBadge');
+  const line = document.getElementById('keyStatusLine');
+  if (isNative) {
+    badge.textContent = 'Keystore AES-256';
+    line.innerHTML = settings.hasNativeKey
+      ? `<span class="status-dot dot-ok"></span>Chave protegida salva: <code>${esc(settings.maskedKey)}</code> (deixe em branco para manter)`
+      : `<span class="status-dot dot-warn"></span>Nenhuma chave configurada ainda.`;
+  } else {
+    badge.textContent = 'Local (Web)';
+    line.innerHTML = settings.apiKey
+      ? `<span class="status-dot dot-ok"></span>Chave salva neste navegador.`
+      : `<span class="status-dot dot-warn"></span>Nenhuma chave configurada ainda (Modo Demo disponível).`;
+  }
+}
+
+function toggleKeyVisibility() {
+  const el = document.getElementById('cfgApiKey');
+  el.type = el.type === 'password' ? 'text' : 'password';
+}
+
+function setModelPreset(id) {
+  document.getElementById('cfgModelId').value = id;
+}
+
+function saveDemoToggle() {
+  settings.demoMode = document.getElementById('cfgDemoMode').checked;
+  if (isNative) {
+    localStorage.setItem('aura_demo_mode', String(settings.demoMode));
+  } else {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  }
+}
+
+function saveSettings() {
+  const keyInput = document.getElementById('cfgApiKey').value.trim();
+  const baseUrl = document.getElementById('cfgBaseUrl').value.trim() || 'https://integrate.api.nvidia.com/v1';
+  const modelId = document.getElementById('cfgModelId').value.trim() || 'meta/llama-3.1-8b-instruct';
+  const alertEl = document.getElementById('settingsAlert');
+
+  if (!baseUrl.startsWith('https://')) {
+    alertEl.innerHTML = `<div class="alert alert-err">A URL base precisa começar com https://</div>`;
+    return;
+  }
+
+  settings.baseUrl = baseUrl;
+  settings.modelId = modelId;
+
+  if (isNative) {
+    const keepExisting = !keyInput;
+    const res = JSON.parse(window.AndroidBridge.saveApiConfig(keyInput, baseUrl, modelId, keepExisting));
+    if (res.ok) {
+      settings.hasNativeKey = !!res.hasKey;
+      settings.maskedKey = res.maskedKey || '';
+      if (settings.hasNativeKey) {
+        settings.demoMode = false;
+        localStorage.setItem('aura_demo_mode', 'false');
+      }
+      alertEl.innerHTML = `<div class="alert alert-ok">Configurações salvas com criptografia local!</div>`;
+    } else {
+      alertEl.innerHTML = `<div class="alert alert-err">${esc(res.error)}</div>`;
+    }
+  } else {
+    if (keyInput) {
+      settings.apiKey = keyInput;
+      settings.demoMode = false;
+    }
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    alertEl.innerHTML = `<div class="alert alert-ok">Configurações salvas localmente.</div>`;
+  }
+  syncSettingsUi();
+}
+
+function clearSavedKey() {
+  if (!confirm('Remover a chave de API salva neste aparelho?')) return;
+  if (isNative) {
+    window.AndroidBridge.clearApiKey();
+    settings.hasNativeKey = false;
+    settings.maskedKey = '';
+  } else {
+    settings.apiKey = '';
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  }
+  document.getElementById('cfgApiKey').value = '';
+  syncSettingsUi();
+  showToast('Chave removida.');
+}
+
+function requestModelsList() {
+  const wrap = document.getElementById('modelsResult');
+  wrap.innerHTML = `<div class="alert alert-info">Consultando modelos disponíveis na NVIDIA...</div>`;
+  if (isNative) {
+    window.AndroidBridge.fetchModels(uid('mdl'));
+  } else {
+    if (!settings.apiKey) {
+      wrap.innerHTML = `<div class="alert alert-err">Salve sua chave de API antes de listar modelos.</div>`;
+      return;
+    }
+    const base = settings.baseUrl.replace(/\/+$/, '').replace(/\/chat\/completions$/, '');
+    fetch(base + '/models', { headers: { Authorization: 'Bearer ' + settings.apiKey } })
+      .then(r => r.json())
+      .then(j => {
+        const ids = (j.data || []).map(x => x.id).filter(Boolean);
+        window.onNativeModelsResult('', 'true', JSON.stringify(ids), '');
+      })
+      .catch(e => window.onNativeModelsResult('', 'false', '', e.message));
+  }
+}
+
+window.onNativeModelsResult = function(_, okStr, dataJson, errMsg) {
+  const wrap = document.getElementById('modelsResult');
+  if (okStr !== 'true') {
+    wrap.innerHTML = `<div class="alert alert-err">${esc(errMsg || 'Erro ao buscar modelos.')}</div>`;
+    return;
+  }
+  try {
+    const ids = JSON.parse(dataJson).slice(0, 24);
+    if (!ids.length) {
+      wrap.innerHTML = `<div class="alert alert-info">Nenhum modelo retornado pela API.</div>`;
+      return;
+    }
+    wrap.innerHTML = `<div class="label">Toque para selecionar um modelo:</div><div class="chip-row">` +
+      ids.map(id => `<button class="chip" onclick="setModelPreset('${esc(id)}');showToast('Modelo selecionado!')">${esc(id)}</button>`).join('') +
+      `</div>`;
+  } catch (e) {
+    wrap.innerHTML = `<div class="alert alert-err">Erro ao ler resposta de modelos.</div>`;
+  }
+};
+
+// =========================================================================
+// EXPORTACAO & BACKUP
+// =========================================================================
+function openExportModal() { openOverlay('exportModal'); }
+
+function saveBlobFile(fileName, mimeType, textOrBase64, isBase64) {
+  if (isNative) {
+    const b64 = isBase64 ? textOrBase64 : btoa(unescape(encodeURIComponent(textOrBase64)));
+    window.AndroidBridge.saveBase64File(fileName, mimeType, b64);
+    showToast('Salvando em Downloads/AuraEscritor...');
+    return;
+  }
+  const link = document.createElement('a');
+  if (isBase64) {
+    link.href = textOrBase64.startsWith('data:') ? textOrBase64 : `data:${mimeType};base64,${textOrBase64}`;
+  } else {
+    const blob = new Blob([textOrBase64], { type: mimeType });
+    link.href = URL.createObjectURL(blob);
+  }
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  showToast('Download iniciado!');
+}
+
+window.onNativeFileSaved = function(okStr, msg) {
+  showToast(msg || (okStr === 'true' ? 'Arquivo salvo!' : 'Erro ao salvar.'));
+};
+
+window.onNativePdfResult = function(okStr, msg) {
+  showToast(msg || (okStr === 'true' ? 'PDF salvo com sucesso!' : 'Erro ao gerar PDF.'));
+};
+
+function slugify(s) {
+  return (s || 'livro').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'livro';
+}
+
+function exportBookText(fmt) {
+  const b = getBook();
+  if (!b) return;
+  let out = '';
+  if (fmt === 'md') {
+    out += `# ${b.title}\n\n`;
+    if (b.author) out += `**Autor:** ${b.author}\n\n`;
+    if (b.genre || b.tone) out += `*${[b.genre, b.tone].filter(Boolean).join(' • ')}*\n\n`;
+    if (b.synopsis) out += `## Sinopse\n\n${b.synopsis}\n\n`;
+    if (b.characters?.length) {
+      out += `## Personagens\n\n` + b.characters.map(c => `- **${c.name}**${c.role ? ' (' + c.role + ')' : ''}: ${c.desc || ''}`).join('\n') + `\n\n`;
+    }
+    b.chapters.forEach((c, i) => {
+      out += `---\n\n## Capítulo ${i + 1}: ${c.title}\n\n${c.content}\n\n`;
+    });
+    saveBlobFile(slugify(b.title) + '.md', 'text/markdown', out, false);
+  } else {
+    out += `${b.title.toUpperCase()}\n`;
+    if (b.author) out += `Por ${b.author}\n`;
+    out += `${'='.repeat(40)}\n\n`;
+    if (b.synopsis) out += `SINOPSE:\n${b.synopsis}\n\n`;
+    b.chapters.forEach((c, i) => {
+      out += `\n--- CAPÍTULO ${i + 1}: ${c.title} ---\n\n${c.content}\n\n`;
+    });
+    saveBlobFile(slugify(b.title) + '.txt', 'text/plain', out, false);
+  }
+  closeOverlay('exportModal');
+}
+
+function renderHighResCoverDataUrl(book) {
+  const cvs = document.createElement('canvas');
+  cvs.width = 1200; cvs.height = 1800;
+  drawCoverToCanvas(cvs, book.cover, 1200, 1800, null);
+  return cvs.toDataURL('image/png');
+}
+
+function exportBookPdfNow() {
+  const b = getBook();
+  if (!b) return;
+  closeOverlay('exportModal');
+  const coverUrl = renderHighResCoverDataUrl(b);
+  if (isNative) {
+    showToast('Gerando PDF A5 com capa...');
+    window.AndroidBridge.exportBookPdf(JSON.stringify(b), coverUrl, slugify(b.title) + '.pdf');
+    return;
+  }
+  // Fallback para visualizacao em navegador comum (janela de impressao -> Salvar como PDF)
+  const w = window.open('', '_blank');
+  if (!w) { showToast('Permita pop-ups para imprimir/salvar PDF no navegador.'); return; }
+  const chaptersHtml = b.chapters.map((c, i) => `
+    <section class="page">
+      <div class="eyebrow">CAPÍTULO ${i + 1}</div>
+      <h2>${esc(c.title)}</h2>
+      <hr/>
+      ${c.content.split('\n').filter(Boolean).map(p => `<p>${esc(p)}</p>`).join('')}
+    </section>
+  `).join('');
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(b.title)}</title>
+    <style>
+      @page{size:A5;margin:0} body{margin:0;font-family:Georgia,serif;color:#1e2230}
+      .cover{width:148mm;height:210mm;page-break-after:always} .cover img{width:100%;height:100%;object-fit:cover;display:block}
+      .page{padding:18mm 16mm;page-break-after:always} .eyebrow{text-align:center;font-size:9pt;letter-spacing:.2em;color:#9a7530}
+      h1,h2{text-align:center} hr{width:40px;margin:10px auto 18px;border:none;border-top:1px solid #d8c39e}
+      p{font-size:10.5pt;line-height:1.5;margin:0 0 8pt;text-align:justify}
+    </style></head><body>
+    <div class="cover"><img src="${coverUrl}"/></div>
+    <section class="page" style="padding-top:55mm"><h1>${esc(b.title)}</h1><hr/><p style="text-align:center">${esc(b.author || '')}</p></section>
+    ${b.synopsis ? `<section class="page"><h2>Sinopse</h2><hr/><p>${esc(b.synopsis)}</p></section>` : ''}
+    ${chaptersHtml}
+    <script>window.onload=()=>window.print();<\/script></body></html>`);
+  w.document.close();
+}
+
+function exportBackupJson() {
+  saveBlobFile('aura-backup.json', 'application/json', JSON.stringify(state, null, 2), false);
+}
+
+function importBackupJson(ev) {
+  const f = ev.target.files?.[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const parsed = JSON.parse(String(r.result || '{}'));
+      if (!Array.isArray(parsed.books)) throw new Error('Formato inválido.');
+      state.books = parsed.books;
+      state.activeBookId = parsed.books[0]?.id || null;
+      state.activeChapterId = parsed.books[0]?.chapters?.[0]?.id || null;
+      saveStateNow();
+      renderBooks();
+      showToast('Backup restaurado!');
+    } catch (e) {
+      showToast('Erro ao restaurar backup: ' + e.message);
+    }
+  };
+  r.readAsText(f, 'UTF-8');
+}
+
+// =========================================================================
+// ESTUDIO DE CAPA INTERATIVO (ESTILO CANVA) + FONTES DA WEB
+// =========================================================================
+function ensureCover(book) {
+  if (!book.cover || !Array.isArray(book.cover.layers)) {
+    book.cover = makeDefaultCover(book.title, book.author, DEFAULT_COVER_TEMPLATES[0]);
+  }
+  return book.cover;
+}
+
+function pushCoverUndo() {
+  const b = getBook();
+  if (!b) return;
+  coverUndoStack.push(JSON.stringify(b.cover));
+  if (coverUndoStack.length > 20) coverUndoStack.shift();
+}
+
+function undoCover() {
+  const b = getBook();
+  if (!b || !coverUndoStack.length) { showToast('Nada para desfazer.'); return; }
+  b.cover = JSON.parse(coverUndoStack.pop());
+  saveStateNow();
+  drawStudio();
+  renderStudioPanel();
+}
+
+function openCoverStudio() {
+  const b = getBook();
+  if (!b) { showToast('Crie um livro primeiro.'); return; }
+  const c = ensureCover(b);
+  coverUndoStack = [];
+  selectedLayerId = c.layers.find(l => l.type === 'text')?.id || c.layers[0]?.id || null;
+  // Carrega fontes usadas na capa
+  c.layers.forEach(l => { if (l.fontFamily) loadGoogleFont(l.fontFamily, true); });
+  openOverlay('coverStudio');
+  drawStudio();
+  switchStudioTab('templates');
+}
+
+function closeCoverStudio() {
+  saveStateNow();
+  closeOverlay('coverStudio');
+  renderBooks();
+}
+
+function saveCoverPng() {
+  const b = getBook();
+  if (!b) return;
+  const url = renderHighResCoverDataUrl(b);
+  saveBlobFile(slugify(b.title) + '-capa.png', 'image/png', url, true);
+}
+
+function loadGoogleFont(fontName, silent = false) {
+  const clean = (fontName || '').trim();
+  if (!clean) return Promise.resolve(false);
+  if (loadedFonts.has(clean)) return Promise.resolve(true);
+
+  return new Promise(resolve => {
+    const familyParam = clean.replace(/\s+/g, '+');
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = `https://fonts.googleapis.com/css2?family=${familyParam}:ital,wght@0,400;0,700;1,400&display=swap`;
+    link.onload = () => {
+      loadedFonts.add(clean);
+      const ready = document.fonts && document.fonts.load
+        ? document.fonts.load(`700 40px "${clean}"`).catch(() => {})
+        : Promise.resolve();
+      ready.then(() => {
+        if (!silent) showToast(`Fonte "${clean}" carregada!`);
+        drawStudio();
+        resolve(true);
+      });
+    };
+    link.onerror = () => {
+      if (!silent) showToast(`Não foi possível carregar "${clean}". Confira o nome ou sua internet.`);
+      resolve(false);
+    };
+    document.head.appendChild(link);
+  });
+}
+
+// Renderizacao universal (usada na miniatura, no editor e na exportacao 1200x1800)
+function drawCoverToCanvas(cvs, cover, width, height, selectedId) {
+  const ctx = cvs.getContext('2d');
+  const scale = width / 600;
+  ctx.save();
+  ctx.clearRect(0, 0, width, height);
+  ctx.scale(scale, scale);
+
+  // Fundo gradiente ou cor solida
+  if (cover.bgType === 'solid') {
+    ctx.fillStyle = cover.bgColor1 || '#141322';
+    ctx.fillRect(0, 0, 600, 900);
+  } else {
+    const rad = ((cover.bgAngle || 150) * Math.PI) / 180;
+    const x1 = 300 - Math.cos(rad) * 450;
+    const y1 = 450 - Math.sin(rad) * 550;
+    const x2 = 300 + Math.cos(rad) * 450;
+    const y2 = 450 + Math.sin(rad) * 550;
+    const g = ctx.createLinearGradient(x1, y1, x2, y2);
+    g.addColorStop(0, cover.bgColor1 || '#141322');
+    g.addColorStop(1, cover.bgColor2 || '#3D274D');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 600, 900);
+  }
+
+  // Imagem de fundo (se houver)
+  if (cover.bgImage) {
+    let img = bgImageCache[cover.bgImage];
+    if (!img) {
+      img = new Image();
+      img.onload = () => {
+        if (document.getElementById('coverStudio').classList.contains('open')) drawStudio();
+        renderBooks();
+      };
+      img.src = cover.bgImage;
+      bgImageCache[cover.bgImage] = img;
+    }
+    if (img.complete && img.naturalWidth > 0) {
+      const ir = img.naturalWidth / img.naturalHeight;
+      const cr = 600 / 900;
+      let sx = 0, sy = 0, sw = img.naturalWidth, sh = img.naturalHeight;
+      if (ir > cr) { sw = img.naturalHeight * cr; sx = (img.naturalWidth - sw) / 2; }
+      else { sh = img.naturalWidth / cr; sy = (img.naturalHeight - sh) / 2; }
+      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, 600, 900);
+    }
+  }
+
+  // Sobreposicao escura para legibilidade
+  if (cover.overlay > 0) {
+    ctx.fillStyle = `rgba(0,0,0,${Math.min(0.85, cover.overlay)})`;
+    ctx.fillRect(0, 0, 600, 900);
+  }
+
+  // Camadas
+  (cover.layers || []).forEach(l => {
+    ctx.save();
+    if (l.type === 'shape') {
+      drawShapeLayer(ctx, l);
+    } else if (l.type === 'text') {
+      const bounds = drawTextLayer(ctx, l);
+      l._bounds = bounds;
+    }
+    ctx.restore();
+
+    if (selectedId && l.id === selectedId) {
+      const b = getLayerBounds(l);
+      ctx.save();
+      ctx.strokeStyle = '#69F0FF';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 4]);
+      ctx.strokeRect(b.x, b.y, b.w, b.h);
+      ctx.setLineDash([]);
+      // Alca de redimensionar (canto inferior direito)
+      ctx.fillStyle = '#69F0FF';
+      ctx.beginPath();
+      ctx.arc(b.x + b.w, b.y + b.h, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  });
+
+  ctx.restore();
+}
+
+function getLayerBounds(l) {
+  if (l.type === 'text') {
+    return l._bounds || { x: l.x - 160, y: l.y - 40, w: 320, h: 80 };
+  }
+  const w = l.w || 100, h = l.h || 100;
+  return { x: l.x - w / 2, y: l.y - h / 2, w, h };
+}
+
+function wrapTextLines(ctx, text, maxWidth) {
+  const paragraphs = String(text || '').split('\n');
+  const lines = [];
+  for (const para of paragraphs) {
+    const words = para.split(/\s+/);
+    let line = '';
+    for (const word of words) {
+      const test = line ? line + ' ' + word : word;
+      if (ctx.measureText(test).width > maxWidth && line) {
+        lines.push(line);
+        line = word;
+      } else {
+        line = test;
+      }
+    }
+    lines.push(line);
+  }
+  return lines;
+}
+
+function drawTextLayer(ctx, l) {
+  const size = l.fontSize || 42;
+  const weight = l.bold ? '700' : '400';
+  const style = l.italic ? 'italic' : 'normal';
+  const family = `"${l.fontFamily || 'Cinzel'}", Georgia, serif`;
+  ctx.font = `${style} ${weight} ${size}px ${family}`;
+  ctx.fillStyle = l.color || '#FFFFFF';
+  ctx.textAlign = l.align || 'center';
+  ctx.textBaseline = 'middle';
+  if ('letterSpacing' in ctx) ctx.letterSpacing = (l.letterSpacing || 0) + 'px';
+
+  if (l.shadow) {
+    ctx.shadowColor = 'rgba(0,0,0,0.65)';
+    ctx.shadowBlur = 14;
+    ctx.shadowOffsetY = 4;
+  }
+
+  const maxW = l.maxWidth || 480;
+  const lines = wrapTextLines(ctx, l.text || '', maxW);
+  const lh = size * 1.18;
+  const totalH = lines.length * lh;
+  const startY = l.y - totalH / 2 + lh / 2;
+  let drawX = l.x;
+  let maxMeasured = 0;
+
+  lines.forEach((ln, idx) => {
+    const w = ctx.measureText(ln).width;
+    if (w > maxMeasured) maxMeasured = w;
+    ctx.fillText(ln, drawX, startY + idx * lh);
+  });
+
+  if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+  const bw = Math.max(90, Math.min(540, maxMeasured + 28));
+  const bh = Math.max(40, totalH + 18);
+  return { x: l.x - bw / 2, y: l.y - bh / 2, w: bw, h: bh };
+}
+
+function drawShapeLayer(ctx, l) {
+  ctx.translate(l.x, l.y);
+  ctx.globalAlpha = l.opacity !== undefined ? l.opacity : 0.85;
+  ctx.strokeStyle = l.color || '#E2B56E';
+  ctx.fillStyle = l.color || '#E2B56E';
+  const w = l.w || 120, h = l.h || 120;
+  const r = Math.min(w, h) / 2;
+
+  switch (l.shape) {
+    case 'frame':
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(-w / 2, -h / 2, w, h);
+      ctx.lineWidth = 1;
+      ctx.strokeRect(-w / 2 + 10, -h / 2 + 10, w - 20, h - 20);
+      break;
+    case 'divider':
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(-w / 2, 0); ctx.lineTo(-18, 0); ctx.moveTo(18, 0); ctx.lineTo(w / 2, 0); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(10, 0); ctx.lineTo(0, 10); ctx.lineTo(-10, 0); ctx.closePath(); ctx.fill();
+      break;
+    case 'line':
+      ctx.lineWidth = Math.max(2, h * 0.25);
+      ctx.beginPath(); ctx.moveTo(-w / 2, 0); ctx.lineTo(w / 2, 0); ctx.stroke();
+      break;
+    case 'circle':
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+      break;
+    case 'diamond':
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(0, -h/2); ctx.lineTo(w/2, 0); ctx.lineTo(0, h/2); ctx.lineTo(-w/2, 0); ctx.closePath(); ctx.stroke();
+      break;
+    case 'moon':
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.85, 0.3, Math.PI * 2 - 0.3);
+      ctx.arc(r * 0.32, 0, r * 0.68, Math.PI * 2 - 0.55, 0.55, true); ctx.closePath(); ctx.fill();
+      break;
+    case 'star':
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const ang = (i * Math.PI) / 4 - Math.PI / 2;
+        const rad = i % 2 === 0 ? r : r * 0.28;
+        if (i === 0) ctx.moveTo(Math.cos(ang)*rad, Math.sin(ang)*rad);
+        else ctx.lineTo(Math.cos(ang)*rad, Math.sin(ang)*rad);
+      }
+      ctx.closePath(); ctx.fill();
+      break;
+    case 'compass':
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, -r); ctx.lineTo(r*0.18, -r*0.18); ctx.lineTo(r, 0); ctx.lineTo(r*0.18, r*0.18);
+      ctx.lineTo(0, r); ctx.lineTo(-r*0.18, r*0.18); ctx.lineTo(-r, 0); ctx.lineTo(-r*0.18, -r*0.18);
+      ctx.closePath(); ctx.fill();
+      break;
+    case 'heart':
+      ctx.beginPath();
+      ctx.moveTo(0, r * 0.75);
+      ctx.bezierCurveTo(-r*1.1, r*0.1, -r*1.0, -r*0.8, 0, -r*0.2);
+      ctx.bezierCurveTo(r*1.0, -r*0.8, r*1.1, r*0.1, 0, r * 0.75);
+      ctx.fill();
+      break;
+    case 'crown':
+      ctx.beginPath();
+      ctx.moveTo(-w*0.42, h*0.3); ctx.lineTo(-w*0.45, -h*0.25); ctx.lineTo(-w*0.16, h*0.02);
+      ctx.lineTo(0, -h*0.36); ctx.lineTo(w*0.16, h*0.02); ctx.lineTo(w*0.45, -h*0.25);
+      ctx.lineTo(w*0.42, h*0.3); ctx.closePath(); ctx.fill();
+      break;
+  }
+}
+
+function drawStudio() {
+  const b = getBook();
+  if (!b) return;
+  const cvs = document.getElementById('coverCanvas');
+  drawCoverToCanvas(cvs, ensureCover(b), 600, 900, selectedLayerId);
+}
+
+// Pointer Events (toque + mouse) para arrastar e redimensionar no Canvas
+(function initCanvasGestures() {
+  const cvs = document.getElementById('coverCanvas');
+  function toCanvasPt(e) {
+    const rect = cvs.getBoundingClientRect();
+    return {
+      x: ((e.clientX - rect.left) / rect.width) * 600,
+      y: ((e.clientY - rect.top) / rect.height) * 900
+    };
+  }
+  cvs.addEventListener('pointerdown', e => {
+    const b = getBook(); if (!b) return;
+    const c = ensureCover(b);
+    const pt = toCanvasPt(e);
+
+    // Primeiro verifica alca de resize da camada selecionada
+    if (selectedLayerId) {
+      const sel = c.layers.find(l => l.id === selectedLayerId);
+      if (sel) {
+        const bd = getLayerBounds(sel);
+        const hx = bd.x + bd.w, hy = bd.y + bd.h;
+        if (Math.hypot(pt.x - hx, pt.y - hy) <= 26) {
+          pushCoverUndo();
+          dragging = { mode: 'resize', layer: sel, startPt: pt, startSize: sel.fontSize || 42, startW: sel.w || 120, startH: sel.h || 120 };
+          cvs.setPointerCapture(e.pointerId);
+          return;
+        }
+      }
+    }
+
+    // Seleciona camada de cima para baixo
+    for (let i = c.layers.length - 1; i >= 0; i--) {
+      const l = c.layers[i];
+      const bd = getLayerBounds(l);
+      if (pt.x >= bd.x && pt.x <= bd.x + bd.w && pt.y >= bd.y && pt.y <= bd.y + bd.h) {
+        selectedLayerId = l.id;
+        pushCoverUndo();
+        dragging = { mode: 'move', layer: l, startPt: pt, ox: l.x, oy: l.y };
+        cvs.setPointerCapture(e.pointerId);
+        drawStudio();
+        renderStudioPanel();
+        return;
+      }
+    }
+    selectedLayerId = null;
+    drawStudio();
+    renderStudioPanel();
+  });
+
+  cvs.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    const pt = toCanvasPt(e);
+    const dx = pt.x - dragging.startPt.x;
+    const dy = pt.y - dragging.startPt.y;
+    const l = dragging.layer;
+    if (dragging.mode === 'move') {
+      l.x = Math.max(20, Math.min(580, dragging.ox + dx));
+      l.y = Math.max(20, Math.min(880, dragging.oy + dy));
+    } else if (dragging.mode === 'resize') {
+      if (l.type === 'text') {
+        l.fontSize = Math.max(14, Math.min(120, Math.round(dragging.startSize + dx * 0.25)));
+      } else {
+        l.w = Math.max(24, Math.min(580, Math.round(dragging.startW + dx * 1.4)));
+        l.h = Math.max(12, Math.min(880, Math.round(dragging.startH + dy * 1.4)));
+      }
+    }
+    drawStudio();
+  });
+
+  cvs.addEventListener('pointerup', () => {
+    if (dragging) {
+      dragging = null;
+      saveStateNow();
+      renderStudioPanel();
+    }
+  });
+})();
+
+function switchStudioTab(tab) {
+  studioTab = tab;
+  document.querySelectorAll('.studio-tab').forEach(t => t.classList.toggle('active', t.dataset.st === tab));
+  renderStudioPanel();
+}
+
+function getSelectedLayer() {
+  const b = getBook();
+  if (!b) return null;
+  return ensureCover(b).layers.find(l => l.id === selectedLayerId) || null;
+}
+
+function renderStudioPanel() {
+  const p = document.getElementById('studioPanel');
+  const b = getBook(); if (!b) return;
+  const c = ensureCover(b);
+  const sel = getSelectedLayer();
+
+  if (studioTab === 'templates') {
+    p.innerHTML = `<div class="tpl-grid">` + DEFAULT_COVER_TEMPLATES.map(t => `
+      <button class="tpl-card ${c.templateId === t.id ? 'active' : ''}"
+        style="background:linear-gradient(${t.angle}deg, ${t.c1}, ${t.c2});color:${t.titleColor};"
+        onclick="applyCoverTemplate('${t.id}')">
+        <div style="font-size:13px;margin-bottom:4px;">Aa</div>
+        <div>${esc(t.name)}</div>
+      </button>
+    `).join('') + `</div>`;
+    return;
+  }
+
+  if (studioTab === 'text') {
+    p.innerHTML = `
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">
+        <button class="btn btn-primary btn-sm" onclick="addTextLayer('Título')">+ Título</button>
+        <button class="btn btn-ghost btn-sm" onclick="addTextLayer('Subtítulo')">+ Subtítulo</button>
+        <button class="btn btn-ghost btn-sm" onclick="addTextLayer('Autor')">+ Autor</button>
+        <button class="btn btn-ghost btn-sm" onclick="undoCover()">Desfazer</button>
+      </div>
+      ${sel && sel.type === 'text' ? `
+        <textarea class="textarea" style="min-height:56px;padding:8px;" oninput="updateSel('text',this.value)">${esc(sel.text)}</textarea>
+        <div class="inline-ctrl">
+          <label>Tamanho</label>
+          <input type="range" min="14" max="110" value="${sel.fontSize || 42}" oninput="updateSel('fontSize',Number(this.value))" />
+          <span style="font-size:11.5px;width:30px;">${sel.fontSize || 42}</span>
+        </div>
+        <div class="inline-ctrl">
+          <label>Espaçam.</label>
+          <input type="range" min="0" max="14" value="${sel.letterSpacing || 0}" oninput="updateSel('letterSpacing',Number(this.value))" />
+          <input type="color" value="${sel.color || '#ffffff'}" oninput="updateSel('color',this.value)" />
+        </div>
+        <div style="display:flex;gap:6px;margin-top:8px;">
+          <button class="btn btn-sm ${sel.bold ? 'btn-primary' : 'btn-ghost'}" onclick="updateSel('bold',!getSelectedLayer().bold);renderStudioPanel()"><strong>B</strong></button>
+          <button class="btn btn-sm ${sel.italic ? 'btn-primary' : 'btn-ghost'}" onclick="updateSel('italic',!getSelectedLayer().italic);renderStudioPanel()"><em>I</em></button>
+          <button class="btn btn-sm ${sel.shadow ? 'btn-primary' : 'btn-ghost'}" onclick="updateSel('shadow',!getSelectedLayer().shadow);renderStudioPanel()">Sombra</button>
+          <button class="btn btn-danger btn-sm" style="margin-left:auto;" onclick="deleteSelectedLayer()">Excluir</button>
+        </div>
+      ` : `<div style="font-size:12px;color:var(--text-muted);">Toque em um texto na capa (ou adicione acima) para editar cor, tamanho e estilo.</div>`}
+    `;
+    return;
+  }
+
+  if (studioTab === 'fonts') {
+    p.innerHTML = `
+      <div style="display:flex;gap:6px;margin-bottom:8px;">
+        <input id="fontSearchInput" class="input" style="padding:8px 10px;" placeholder="Pesquisar qualquer Google Font (ex.: Cinzel, Bungee)..." />
+        <button class="btn btn-primary btn-sm" onclick="searchAndApplyWebFont()">Aplicar</button>
+      </div>
+      <div style="font-size:11px;color:var(--text-muted);margin-bottom:7px;">Fontes recomendadas (toque para carregar da web e aplicar ao texto selecionado):</div>
+      <div class="chip-row" style="margin-top:0;">
+        ${CURATED_FONTS.map(f => `
+          <button class="chip ${sel?.fontFamily === f.name ? 'active' : ''}" onclick="applyWebFont('${esc(f.name)}')">
+            ${esc(f.name)} <span style="opacity:.6;font-size:10px;">• ${esc(f.cat)}</span>
+          </button>
+        `).join('')}
+      </div>
+    `;
+    return;
+  }
+
+  if (studioTab === 'bg') {
+    p.innerHTML = `
+      <div class="row-2">
+        <div class="inline-ctrl" style="margin-top:0;"><label style="min-width:42px;">Cor 1</label><input type="color" value="${c.bgColor1 || '#141322'}" oninput="updateCoverProp('bgColor1',this.value)" /></div>
+        <div class="inline-ctrl" style="margin-top:0;"><label style="min-width:42px;">Cor 2</label><input type="color" value="${c.bgColor2 || '#3D274D'}" oninput="updateCoverProp('bgColor2',this.value)" /></div>
+      </div>
+      <div class="inline-ctrl">
+        <label>Ângulo</label>
+        <input type="range" min="0" max="360" value="${c.bgAngle || 150}" oninput="updateCoverProp('bgAngle',Number(this.value))" />
+      </div>
+      <div class="inline-ctrl">
+        <label>Escurecer</label>
+        <input type="range" min="0" max="80" value="${Math.round((c.overlay || 0) * 100)}" oninput="updateCoverProp('overlay',Number(this.value)/100)" />
+      </div>
+      <div style="display:flex;gap:8px;margin-top:10px;">
+        <label class="btn btn-primary btn-sm" style="cursor:pointer;">
+          Escolher imagem da galeria
+          <input type="file" accept="image/*" class="hidden" onchange="uploadCoverBg(event)" />
+        </label>
+        ${c.bgImage ? `<button class="btn btn-danger btn-sm" onclick="updateCoverProp('bgImage','');renderStudioPanel()">Remover imagem</button>` : ''}
+      </div>
+    `;
+    return;
+  }
+
+  if (studioTab === 'elements') {
+    p.innerHTML = `
+      <div class="chip-row" style="margin-top:0;margin-bottom:10px;">
+        ${SHAPES.map(s => `<button class="chip" onclick="addShapeLayer('${s.id}')">+ ${esc(s.label)}</button>`).join('')}
+      </div>
+      ${sel && sel.type === 'shape' ? `
+        <div class="inline-ctrl">
+          <label>Cor</label>
+          <input type="color" value="${sel.color || '#E2B56E'}" oninput="updateSel('color',this.value)" />
+          <label style="min-width:58px;">Opac.</label>
+          <input type="range" min="10" max="100" value="${Math.round((sel.opacity ?? 0.85) * 100)}" oninput="updateSel('opacity',Number(this.value)/100)" />
+        </div>
+        <div class="inline-ctrl">
+          <label>Largura</label>
+          <input type="range" min="24" max="560" value="${sel.w || 120}" oninput="updateSel('w',Number(this.value))" />
+          <button class="btn btn-danger btn-sm" onclick="deleteSelectedLayer()">Excluir</button>
+        </div>
+      ` : `<div style="font-size:12px;color:var(--text-muted);">Toque em um elemento acima para inserir na capa, ou selecione um no canvas para ajustar cor e opacidade.</div>`}
+    `;
+    return;
+  }
+
+  if (studioTab === 'layers') {
+    const rev = [...c.layers].reverse();
+    p.innerHTML = rev.length ? rev.map(l => `
+      <div class="layer-item ${l.id === selectedLayerId ? 'selected' : ''}" onclick="selectedLayerId='${l.id}';drawStudio();renderStudioPanel()">
+        <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;">
+          ${l.type === 'text' ? 'T: ' + esc(l.text.slice(0, 26)) : '✦ ' + esc(l.shape)}
+        </span>
+        <div style="display:flex;gap:4px;">
+          <button class="btn btn-ghost btn-sm" style="padding:4px 7px;" onclick="event.stopPropagation();moveLayer('${l.id}',1)">↑</button>
+          <button class="btn btn-ghost btn-sm" style="padding:4px 7px;" onclick="event.stopPropagation();moveLayer('${l.id}',-1)">↓</button>
+          <button class="btn btn-danger btn-sm" style="padding:4px 7px;" onclick="event.stopPropagation();selectedLayerId='${l.id}';deleteSelectedLayer()">✕</button>
+        </div>
+      </div>
+    `).join('') : `<div style="font-size:12px;color:var(--text-muted);">Nenhuma camada.</div>`;
+  }
+}
+
+function applyCoverTemplate(tplId) {
+  const b = getBook(); if (!b) return;
+  const tpl = DEFAULT_COVER_TEMPLATES.find(t => t.id === tplId);
+  if (!tpl) return;
+  pushCoverUndo();
+  b.cover = makeDefaultCover(b.title, b.author, tpl);
+  selectedLayerId = b.cover.layers.find(l => l.type === 'text')?.id || null;
+  loadGoogleFont(tpl.fontTitle, true);
+  loadGoogleFont(tpl.fontSub, true);
+  saveStateNow();
+  drawStudio();
+  renderStudioPanel();
+}
+
+function addTextLayer(kind) {
+  const b = getBook(); if (!b) return;
+  pushCoverUndo();
+  const c = ensureCover(b);
+  const layer = {
+    id: uid('ly'), type: 'text', role: kind.toLowerCase(),
+    text: kind === 'Autor' ? (b.author || 'Autor').toUpperCase() : kind === 'Título' ? b.title : 'Seu subtítulo aqui',
+    x: 300, y: 450, maxWidth: 460,
+    fontSize: kind === 'Título' ? 50 : kind === 'Autor' ? 22 : 20,
+    fontFamily: kind === 'Título' ? 'Cinzel' : 'Lora',
+    color: '#FFFFFF', bold: kind === 'Título', italic: false, align: 'center', shadow: true, letterSpacing: kind === 'Autor' ? 3 : 0
+  };
+  c.layers.push(layer);
+  selectedLayerId = layer.id;
+  saveStateNow();
+  drawStudio();
+  renderStudioPanel();
+}
+
+function addShapeLayer(shapeId) {
+  const b = getBook(); if (!b) return;
+  pushCoverUndo();
+  const c = ensureCover(b);
+  const layer = {
+    id: uid('ly'), type: 'shape', shape: shapeId,
+    x: 300, y: 450,
+    w: shapeId === 'frame' ? 516 : shapeId === 'divider' ? 220 : 120,
+    h: shapeId === 'frame' ? 816 : shapeId === 'divider' ? 24 : shapeId === 'line' ? 10 : 120,
+    color: '#E2B56E', opacity: 0.85
+  };
+  c.layers.push(layer);
+  selectedLayerId = layer.id;
+  saveStateNow();
+  drawStudio();
+  renderStudioPanel();
+}
+
+function updateSel(key, val) {
+  const l = getSelectedLayer();
+  if (!l) return;
+  l[key] = val;
+  saveStateNow();
+  drawStudio();
+}
+
+function updateCoverProp(key, val) {
+  const b = getBook(); if (!b) return;
+  ensureCover(b)[key] = val;
+  if (key === 'bgColor1' || key === 'bgColor2') ensureCover(b).bgType = 'gradient';
+  saveStateNow();
+  drawStudio();
+}
+
+function deleteSelectedLayer() {
+  const b = getBook(); if (!b || !selectedLayerId) return;
+  pushCoverUndo();
+  const c = ensureCover(b);
+  c.layers = c.layers.filter(l => l.id !== selectedLayerId);
+  selectedLayerId = null;
+  saveStateNow();
+  drawStudio();
+  renderStudioPanel();
+}
+
+function moveLayer(id, dir) {
+  const b = getBook(); if (!b) return;
+  const arr = ensureCover(b).layers;
+  const idx = arr.findIndex(l => l.id === id);
+  const to = idx + dir;
+  if (idx < 0 || to < 0 || to >= arr.length) return;
+  pushCoverUndo();
+  [arr[idx], arr[to]] = [arr[to], arr[idx]];
+  saveStateNow();
+  drawStudio();
+  renderStudioPanel();
+}
+
+function searchAndApplyWebFont() {
+  const name = (document.getElementById('fontSearchInput')?.value || '').trim();
+  if (!name) { showToast('Digite o nome da fonte do Google Fonts.'); return; }
+  applyWebFont(name);
+}
+
+function applyWebFont(fontName) {
+  const l = getSelectedLayer();
+  if (!l || l.type !== 'text') {
+    showToast('Selecione primeiro um texto na capa para aplicar a fonte.');
+    return;
+  }
+  showToast(`Carregando fonte "${fontName}"...`);
+  loadGoogleFont(fontName, false).then(ok => {
+    if (ok) {
+      pushCoverUndo();
+      l.fontFamily = fontName;
+      saveStateNow();
+      drawStudio();
+      renderStudioPanel();
+    }
+  });
+}
+
+function uploadCoverBg(ev) {
+  const f = ev.target.files?.[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    // Redimensiona para no maximo 900x1350 JPEG para nao estourar localStorage
+    const img = new Image();
+    img.onload = () => {
+      const cvs = document.createElement('canvas');
+      const maxW = 900, maxH = 1350;
+      let w = img.width, h = img.height;
+      const ratio = Math.min(maxW / w, maxH / h, 1);
+      w = Math.round(w * ratio); h = Math.round(h * ratio);
+      cvs.width = w; cvs.height = h;
+      cvs.getContext('2d').drawImage(img, 0, 0, w, h);
+      const dataUrl = cvs.toDataURL('image/jpeg', 0.80);
+      const b = getBook(); if (!b) return;
+      pushCoverUndo();
+      ensureCover(b).bgImage = dataUrl;
+      ensureCover(b).overlay = 0.30;
+      saveStateNow();
+      drawStudio();
+      renderStudioPanel();
+      showToast('Imagem de fundo aplicada!');
+    };
+    img.src = String(r.result || '');
+  };
+  r.readAsDataURL(f);
+}
+
+// Init
+loadAll();
+</script>
+</body>
+</html>

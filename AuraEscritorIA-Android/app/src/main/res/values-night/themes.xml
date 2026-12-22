@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.AuraEscritor" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/aura_bg_dark</item>
+        <item name="android:statusBarColor">@color/aura_bg_dark</item>
+        <item name="android:navigationBarColor">@color/aura_surface_dark</item>
+        <item name="colorPrimary">@color/aura_accent</item>
+    </style>
+</resources>
