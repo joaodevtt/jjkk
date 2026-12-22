@@ -490,88 +490,37 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun pickPdfForImport() {
             runOnUiThread {
-                t command -v python3 >/dev/null 2>&1 || pkg install -y python
-python3 << 'EOF'
-from pathlib import Path
+                try {
+                    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "application/pdf"
+                    }
+                    pdfPickerLauncher.launch(intent)
+                } catch (_: Exception) {
+                    try {
+                        val fallback = Intent(Intent.ACTION_GET_CONTENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "application/pdf"
+                        }
+                        pdfPickerLauncher.launch(fallback)
+                    } catch (e: Exception) {
+                        notifyJs("onNativePdfImported", "false", "", "", "Não foi possível abrir o seletor de PDF: ${e.message}")
+                    }
+                }
+            }
+        }
 
-path = Path("app/src/main/assets/www/index.html")
-html = path.read_text(encoding="utf-8")
-
-old_modal = '''      <label class="label">Carregar arquivo (.txt ou .md)</label>
-      <input type="file" accept=".txt,.md,text/plain,text/markdown" class="input" onchange="loadImportFile(event)" />'''
-
-new_modal = old_modal + '''
-      <label class="label">Ou importar livro em PDF (offline)</label>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:4px;">
-        <button type="button" id="impPdfBtn" class="btn btn-gold" onclick="pickImportPdf()">📄 Escolher PDF do celular</button>
-        <span id="impPdfStatus" style="font-size:12px;opacity:.85;"></span>
-      </div>
-      <div style="font-size:11px;opacity:.7;margin-bottom:8px;">Funciona em PDFs com texto selecionável. PDFs escaneados (só imagem) precisam de OCR.</div>'''
-
-old_js = '''function openImportModal() {
-  document.getElementById('impTitle').value = '';
-  document.getElementById('impText').value = '';
-  openOverlay('importModal');
-}'''
-
-new_js = '''function openImportModal() {
-  document.getElementById('impTitle').value = '';
-  document.getElementById('impText').value = '';
-  const st = document.getElementById('impPdfStatus');
-  if (st) st.textContent = '';
-  const btn = document.getElementById('impPdfBtn');
-  if (btn) btn.disabled = false;
-  openOverlay('importModal');
-}
-
-function pickImportPdf() {
-  const statusEl = document.getElementById('impPdfStatus');
-  const btn = document.getElementById('impPdfBtn');
-  if (!(isNative && window.AndroidBridge && typeof window.AndroidBridge.pickPdfForImport === 'function')) {
-    if (statusEl) statusEl.textContent = 'Disponível no app Android instalado.';
-    showToast('A importação de PDF offline funciona no app Android instalado.');
-    return;
-  }
-  if (btn) btn.disabled = true;
-  if (statusEl) statusEl.textContent = 'Abrindo seletor de PDF...';
-  try {
-    window.AndroidBridge.pickPdfForImport();
-  } catch (e) {
-    if (btn) btn.disabled = false;
-    if (statusEl) statusEl.textContent = 'Erro ao abrir seletor.';
-    showToast('Erro ao abrir seletor de PDF.');
-  }
-}
-
-window.onNativePdfImportStatus = function(msg) {
-  const statusEl = document.getElementById('impPdfStatus');
-  if (statusEl) statusEl.textContent = msg || '';
-};
-
-window.onNativePdfImported = function(okStr, bookTitle, text, infoMsg) {
-  const btn = document.getElementById('impPdfBtn');
-  const statusEl = document.getElementById('impPdfStatus');
-  if (btn) btn.disabled = false;
-  if (okStr === 'true') {
-    const titleInput = document.getElementById('impTitle');
-    if (titleInput && !titleInput.value.trim() && bookTitle) {
-      titleInput.value = bookTitle;
+        @JavascriptInterface
+        fun setSystemTheme(isDark: Boolean) {
+            runOnUiThread {
+                applySystemBarsTheme(isDark)
+            }
+        }
     }
-    document.getElementById('impText').value = text || '';
-    if (statusEl) statusEl.textContent = infoMsg || 'PDF carregado!';
-    showToast(infoMsg || 'Texto do PDF extraído! Revise e toque em Importar.');
-  } else {
-    if (statusEl) statusEl.textContent = infoMsg || '';
-    if (infoMsg && infoMsg !== 'Seleção de PDF cancelada.') {
-      showToast(infoMsg);
+
+    override fun onDestroy() {
+        executor.shutdownNow()
+        webView.destroy()
+        super.onDestroy()
     }
-  }
-};'''
-
-assert old_modal in html, "Trecho do modal não encontrado em index.html"
-assert old_js in html, "Função openImportModal não encontrada em index.html"
-assert "pickImportPdf" not in html, "Importação de PDF já parece aplicada em index.html"
-
-html = html.replace(old_modal, new_modal, 1).replace(old_js, new_js, 1)
-path.write_text(html, encoding="utf-8")
-print("OK: index.html atualizado com sucesso!")
+}
