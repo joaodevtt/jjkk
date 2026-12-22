@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
+import android.provider.OpenableColumns
 import android.util.Base64
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
@@ -21,6 +22,10 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
+import com.tom_roush.pdfbox.text.PDFTextStripper
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
@@ -36,6 +41,10 @@ class MainActivity : AppCompatActivity() {
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
     private var pendingSaveBytes: ByteArray? = null
     private var pendingSaveName: String? = null
+
+    private val pdfBoxLock = Any()
+    @Volatile
+    private var pdfBoxInitialized = false
 
     private val fileChooserLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -63,6 +72,18 @@ class MainActivity : AppCompatActivity() {
             }
         } else {
             notifyJsFileSaved(false, "Salvamento cancelado.")
+        }
+    }
+
+    private val pdfPickerLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val uri = result.data?.data
+        if (result.resultCode == RESULT_OK && uri != null) {
+            notifyJs("onNativePdfImportStatus", "Extraindo texto do PDF, aguarde...")
+            extractPdfTextFromUri(uri)
+        } else {
+            notifyJs("onNativePdfImported", "false", "", "", "Seleção de PDF cancelada.")
         }
     }
 
@@ -171,6 +192,144 @@ class MainActivity : AppCompatActivity() {
         return name.replace(Regex("[^a-zA-Z0-9._ -]"), "_").trim().ifEmpty { "aura-livro" }
     }
 
+    private fun getFileNameFromUri(uri: Uri): String {
+        var name = "Livro Importado"
+        try {
+            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (idx >= 0) {
+                        val raw = cursor.getString(idx)
+                        if (!raw.isNullOrBlank()) name = raw
+                    }
+                }
+            }
+        } catch (_: Exception) {
+        }
+        return name.replace(Regex("\\.pdf$", RegexOption.IGNORE_CASE), "").trim().ifEmpty { "Livro Importado" }
+    }
+
+    private fun extractPdfTextFromUri(uri: Uri) {
+        executor.execute {
+            var tempFile: File? = null
+            try {
+                val bookTitle = getFileNameFromUri(uri)
+                val file = File.createTempFile("aura_import_", ".pdf", cacheDir)
+                tempFile = file
+
+                val input = contentResolver.openInputStream(uri)
+                    ?: throw IllegalStateException("Não foi possível abrir o PDF selecionado.")
+                input.use { src ->
+                    FileOutputStream(file).use { dst ->
+                        val buf = ByteArray(16 * 1024)
+                        var total = 0L
+                        val maxBytes = 60L * 1024L * 1024L
+                        while (true) {
+                            val n = src.read(buf)
+                            if (n == -1) break
+                            total += n
+                            if (total > maxBytes) {
+                                throw IllegalStateException("O PDF é muito grande (máx. 60 MB).")
+                            }
+                            dst.write(buf, 0, n)
+                        }
+                    }
+                }
+
+                if (file.length() == 0L) {
+                    throw IllegalStateException("O arquivo PDF está vazio.")
+                }
+
+                synchronized(pdfBoxLock) {
+                    if (!pdfBoxInitialized) {
+                        PDFBoxResourceLoader.init(applicationContext)
+                        pdfBoxInitialized = true
+                    }
+                }
+
+                val maxChars = 500_000
+                val sb = StringBuilder()
+                var totalPages = 0
+                var readPages = 0
+                var truncated = false
+
+                PDDocument.load(file).use { doc ->
+                    totalPages = doc.numberOfPages
+                    val stripper = PDFTextStripper().apply {
+                        lineSeparator = "\n"
+                        sortByPosition = true
+                    }
+                    for (page in 1..totalPages) {
+                        stripper.startPage = page
+                        stripper.endPage = page
+                        val pageText = stripper.getText(doc) ?: ""
+                        val cleanedPage = pageText
+                            .replace("\r\n", "\n")
+                            .replace("\r", "\n")
+                            .replace("\u0000", "")
+                            .replace("\u2028", "\n")
+                            .replace("\u2029", "\n")
+                        if (cleanedPage.isNotBlank()) {
+                            if (sb.isNotEmpty()) sb.append("\n\n")
+                            val remaining = maxChars - sb.length
+                            if (remaining <= 0) {
+                                truncated = true
+                                break
+                            }
+                            if (cleanedPage.length > remaining) {
+                                sb.append(cleanedPage, 0, remaining)
+                                readPages = page
+                                truncated = true
+                                break
+                            }
+                            sb.append(cleanedPage)
+                        }
+                        readPages = page
+                    }
+                }
+
+                val finalText = sb.toString()
+                    .replace(Regex("[ \\t]+\n"), "\n")
+                    .replace(Regex("\n{3,}"), "\n\n")
+                    .trim()
+
+                if (finalText.isEmpty()) {
+                    notifyJs(
+                        "onNativePdfImported",
+                        "false",
+                        "",
+                        "",
+                        "Nenhum texto selecionável encontrado. Se o PDF for escaneado (só imagens), é preciso OCR antes de importar."
+                    )
+                    return@execute
+                }
+
+                val info = if (truncated) {
+                    "Texto extraído até a página $readPages de$totalPages (limite de segurança para não travar o app). Revise antes de importar."
+                } else {
+                    "PDF carregado ($totalPages página(s)). Confira o texto e toque em Importar."
+                }
+                notifyJs("onNativePdfImported", "true", bookTitle, finalText, info)
+            } catch (e: InvalidPasswordException) {
+                notifyJs(
+                    "onNativePdfImported",
+                    "false",
+                    "",
+                    "",
+                    "Este PDF está protegido por senha. Remova a senha antes de importar."
+                )
+            } catch (e: Exception) {
+                val msg = "Erro ao ler PDF: ${e.message ?: "arquivo inválido"}"
+                notifyJs("onNativePdfImported", "false", "", "", msg)
+            } finally {
+                try {
+                    tempFile?.delete()
+                } catch (_: Exception) {
+                }
+            }
+        }
+    }
+
     private fun saveBytesToDownloads(fileName: String, mimeType: String, bytes: ByteArray, onDone: (Boolean, String) -> Unit) {
         val safeName = sanitizeFileName(fileName)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -189,7 +348,6 @@ class MainActivity : AppCompatActivity() {
                 onDone(false, "Erro ao salvar arquivo: ${e.message}")
             }
         } else {
-            // Android 7.0 a 9.0: usa seletor nativo SAF (sem pedir permissao extra)
             runOnUiThread {
                 try {
                     pendingSaveBytes = bytes
@@ -201,7 +359,6 @@ class MainActivity : AppCompatActivity() {
                     }
                     createDocLauncher.launch(intent)
                 } catch (e: Exception) {
-                    // Fallback para pasta privada do app se nao houver seletor
                     try {
                         val dir = File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "AuraEscritor")
                         dir.mkdirs()
@@ -331,16 +488,90 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
-        fun setSystemTheme(isDark: Boolean) {
+        fun pickPdfForImport() {
             runOnUiThread {
-                applySystemBarsTheme(isDark)
-            }
-        }
-    }
+                t command -v python3 >/dev/null 2>&1 || pkg install -y python
+python3 << 'EOF'
+from pathlib import Path
 
-    override fun onDestroy() {
-        executor.shutdownNow()
-        webView.destroy()
-        super.onDestroy()
-    }
+path = Path("app/src/main/assets/www/index.html")
+html = path.read_text(encoding="utf-8")
+
+old_modal = '''      <label class="label">Carregar arquivo (.txt ou .md)</label>
+      <input type="file" accept=".txt,.md,text/plain,text/markdown" class="input" onchange="loadImportFile(event)" />'''
+
+new_modal = old_modal + '''
+      <label class="label">Ou importar livro em PDF (offline)</label>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:4px;">
+        <button type="button" id="impPdfBtn" class="btn btn-gold" onclick="pickImportPdf()">📄 Escolher PDF do celular</button>
+        <span id="impPdfStatus" style="font-size:12px;opacity:.85;"></span>
+      </div>
+      <div style="font-size:11px;opacity:.7;margin-bottom:8px;">Funciona em PDFs com texto selecionável. PDFs escaneados (só imagem) precisam de OCR.</div>'''
+
+old_js = '''function openImportModal() {
+  document.getElementById('impTitle').value = '';
+  document.getElementById('impText').value = '';
+  openOverlay('importModal');
+}'''
+
+new_js = '''function openImportModal() {
+  document.getElementById('impTitle').value = '';
+  document.getElementById('impText').value = '';
+  const st = document.getElementById('impPdfStatus');
+  if (st) st.textContent = '';
+  const btn = document.getElementById('impPdfBtn');
+  if (btn) btn.disabled = false;
+  openOverlay('importModal');
 }
+
+function pickImportPdf() {
+  const statusEl = document.getElementById('impPdfStatus');
+  const btn = document.getElementById('impPdfBtn');
+  if (!(isNative && window.AndroidBridge && typeof window.AndroidBridge.pickPdfForImport === 'function')) {
+    if (statusEl) statusEl.textContent = 'Disponível no app Android instalado.';
+    showToast('A importação de PDF offline funciona no app Android instalado.');
+    return;
+  }
+  if (btn) btn.disabled = true;
+  if (statusEl) statusEl.textContent = 'Abrindo seletor de PDF...';
+  try {
+    window.AndroidBridge.pickPdfForImport();
+  } catch (e) {
+    if (btn) btn.disabled = false;
+    if (statusEl) statusEl.textContent = 'Erro ao abrir seletor.';
+    showToast('Erro ao abrir seletor de PDF.');
+  }
+}
+
+window.onNativePdfImportStatus = function(msg) {
+  const statusEl = document.getElementById('impPdfStatus');
+  if (statusEl) statusEl.textContent = msg || '';
+};
+
+window.onNativePdfImported = function(okStr, bookTitle, text, infoMsg) {
+  const btn = document.getElementById('impPdfBtn');
+  const statusEl = document.getElementById('impPdfStatus');
+  if (btn) btn.disabled = false;
+  if (okStr === 'true') {
+    const titleInput = document.getElementById('impTitle');
+    if (titleInput && !titleInput.value.trim() && bookTitle) {
+      titleInput.value = bookTitle;
+    }
+    document.getElementById('impText').value = text || '';
+    if (statusEl) statusEl.textContent = infoMsg || 'PDF carregado!';
+    showToast(infoMsg || 'Texto do PDF extraído! Revise e toque em Importar.');
+  } else {
+    if (statusEl) statusEl.textContent = infoMsg || '';
+    if (infoMsg && infoMsg !== 'Seleção de PDF cancelada.') {
+      showToast(infoMsg);
+    }
+  }
+};'''
+
+assert old_modal in html, "Trecho do modal não encontrado em index.html"
+assert old_js in html, "Função openImportModal não encontrada em index.html"
+assert "pickImportPdf" not in html, "Importação de PDF já parece aplicada em index.html"
+
+html = html.replace(old_modal, new_modal, 1).replace(old_js, new_js, 1)
+path.write_text(html, encoding="utf-8")
+print("OK: index.html atualizado com sucesso!")
